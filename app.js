@@ -68,14 +68,257 @@ let medicationHistory = savedHistory
 
 // Получаем номер текущего дня недели
 function getTodayWeekday() {
-
     const day = new Date().getDay();
 
-    // В JavaScript воскресенье = 0.
-    // Переводим его в нашу систему: воскресенье = 7.
     return day === 0 ? 7 : day;
+}
+
+// Расписание: выбранная дата
+let selectedScheduleDate = getTodayDate();
+
+// Получаем дату для конкретного дня недели
+function getScheduleWeekDates() {
+
+    const today = new Date();
+    const currentWeekday = getTodayWeekday();
+
+    // Определяем понедельник текущей недели
+    const monday = new Date(today);
+
+    monday.setDate(today.getDate() - currentWeekday + 1);
+
+    const weekDates = [];
+
+    for (let i = 0; i < 7; i++) {
+
+        const date = new Date(monday);
+
+        date.setDate(monday.getDate() + i);
+
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+
+        weekDates.push({
+            date: `${year}-${month}-${day}`,
+            weekday: i + 1
+        });
+    }
+
+    return weekDates;
+}
+
+  // Отображение дней недели в расписании
+function renderScheduleWeek() {
+
+    const container = document.getElementById("scheduleWeekDays");
+
+    if (!container) return;
+
+    const weekDates = getScheduleWeekDates();
+
+    const dayNames = [
+        "Пн",
+        "Вт",
+        "Ср",
+        "Чт",
+        "Пт",
+        "Сб",
+        "Вс"
+    ];
+
+    container.innerHTML = "";
+
+    weekDates.forEach(function (day) {
+
+        const dayElement = document.createElement("button");
+
+        dayElement.className = "schedule-day";
+
+        // Выбранный день
+        if (day.date === selectedScheduleDate) {
+            dayElement.classList.add("active");
+        }
+
+        // Сегодняшний день
+        if (day.date === getTodayDate()) {
+            dayElement.classList.add("today");
+        }
+
+        const dayNumber = day.date.split("-")[2];
+
+        dayElement.innerHTML = `
+            <span class="day-name">${dayNames[day.weekday - 1]}</span>
+            <span class="day-number">${dayNumber}</span>
+        `;
+
+        dayElement.addEventListener("click", function () {
+
+            selectedScheduleDate = day.date;
+
+            renderScheduleWeek();
+            renderScheduleMedications();
+
+        });
+
+        container.appendChild(dayElement);
+
+    });
 
 }
+
+// Отображение лекарств в расписании с группировкой по времени суток
+function renderScheduleMedications() {
+
+    const container = document.getElementById("scheduleMedicationList");
+
+    if (!container) return;
+
+    const scheduledMedications = medications.filter(function (medication) {
+
+        return isScheduledOnDate(medication, selectedScheduleDate);
+
+    });
+
+    container.innerHTML = "";
+
+    if (scheduledMedications.length === 0) {
+
+        container.innerHTML = `
+            <div class="empty-state">
+                <p>На этот день лекарств нет</p>
+            </div>
+        `;
+
+        return;
+    }
+
+    // Сортируем лекарства по времени
+    scheduledMedications.sort(function (a, b) {
+
+        return a.time.localeCompare(b.time);
+
+    });
+
+    // Группы времени суток
+    const medicationGroups = {
+        morning: [],
+        day: [],
+        evening: [],
+        night: []
+    };
+
+    // Распределяем лекарства по группам
+    scheduledMedications.forEach(function (medication) {
+
+        const period = getTimePeriod(medication.time);
+
+        medicationGroups[period].push(medication);
+
+    });
+
+    // Названия и иконки групп
+    const periodSettings = {
+        morning: {
+            title: "Утро",
+            icon: "🌅"
+        },
+        day: {
+            title: "День",
+            icon: "☀️"
+        },
+        evening: {
+            title: "Вечер",
+            icon: "🌙"
+        },
+        night: {
+            title: "Ночь",
+            icon: "🌃"
+        }
+    };
+
+    // Создаём группы
+    Object.keys(medicationGroups).forEach(function (period) {
+
+        const group = medicationGroups[period];
+
+        // Пропускаем пустые группы
+        if (group.length === 0) return;
+
+        const settings = periodSettings[period];
+
+        const groupSection = document.createElement("section");
+
+        groupSection.className = "schedule-medication-group";
+
+        groupSection.innerHTML = `
+            <div class="schedule-group-header">
+                <h3>
+                    ${settings.icon} ${settings.title}
+                </h3>
+
+                <span class="schedule-group-count">
+                    ${group.length}
+                </span>
+            </div>
+
+            <div class="schedule-group-medications"></div>
+        `;
+
+        const groupContainer = groupSection.querySelector(
+            ".schedule-group-medications"
+        );
+
+        // Создаём карточки лекарств
+        group.forEach(function (medication) {
+
+            const card = document.createElement("div");
+
+            card.className = "schedule-medication-card";
+
+const dayHistory = medicationHistory[selectedScheduleDate] || {};
+
+const isTaken = dayHistory[medication.id] === true;
+
+card.innerHTML = `
+    <div class="schedule-medication-icon">
+        💊
+    </div>
+
+    <div class="schedule-medication-info">
+
+        <div class="schedule-medication-name">
+            ${medication.name}
+        </div>
+
+        <div class="schedule-medication-dosage">
+            ${medication.dosage}
+        </div>
+
+    </div>
+
+    <div class="schedule-medication-time">
+        ${medication.time}
+    </div>
+
+    <button
+        class="schedule-taken-button ${isTaken ? "done" : ""}"
+        onclick="toggleScheduledMedication(${medication.id})"
+    >
+        ${isTaken ? "✓" : "Принять"}
+    </button>
+`;
+
+            groupContainer.appendChild(card);
+
+        });
+
+        container.appendChild(groupSection);
+
+    });
+
+}
+
 
 // Проверяем, назначено ли лекарство на указанную дату
 function isScheduledOnDate(medication, dateString) {
@@ -381,6 +624,36 @@ function toggleMedication(id) {
     renderMedications();
 
 }
+
+// Отмечаем приём лекарства из расписания
+function toggleScheduledMedication(id) {
+
+    // Получаем историю выбранной даты
+    if (!medicationHistory[selectedScheduleDate]) {
+
+        medicationHistory[selectedScheduleDate] = {};
+
+    }
+
+    const dayHistory = medicationHistory[selectedScheduleDate];
+
+    // Переключаем статус приёма
+    dayHistory[id] = !dayHistory[id];
+
+    // Сохраняем историю
+    saveHistory();
+
+    // Обновляем расписание
+    renderScheduleMedications();
+
+    // Если выбрана сегодняшняя дата — обновляем главную
+    if (selectedScheduleDate === getTodayDate()) {
+
+        renderMedications();
+
+    }
+
+}
         // Обновляем прогресс
 function updateProgress() {
 
@@ -479,6 +752,11 @@ function switchPage(pageId, navElement) {
         renderHistory();
 
     }
+  
+  if (pageId === "schedulePage") {
+    renderScheduleWeek();
+    renderScheduleMedications();
+  }
 
 }
 

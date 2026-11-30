@@ -515,3 +515,199 @@
     border-radius: 10px;
     transition: width 0.3s ease;
 }
+
+/* Расписание: переключатель дней недели */
+
+.schedule-week {
+    margin-bottom: 20px;
+}
+
+.schedule-week-header {
+    margin-bottom: 12px;
+}
+
+.schedule-week-header h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.schedule-week-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+}
+
+.schedule-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    padding: 10px 4px;
+
+    border: 1px solid #dfe5e1;
+    border-radius: 12px;
+
+    background: #ffffff;
+    color: #64746b;
+
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.schedule-day .day-name {
+    font-size: 12px;
+}
+
+.schedule-day .day-number {
+    margin-top: 5px;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.schedule-day.active {
+    background: #dff3e7;
+    border-color: #75bd91;
+    color: #246b43;
+}
+
+.schedule-day.today {
+    border-width: 2px;
+}
+
+.schedule-day:active {
+    transform: scale(0.95);
+}
+
+/* Карточки лекарств в расписании */
+
+.schedule-medication-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 16px;
+    margin-bottom: 12px;
+
+    background: #ffffff;
+    border: 1px solid #e5ebe7;
+    border-radius: 16px;
+
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.schedule-medication-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+
+    background: #e8f4ec;
+    border-radius: 12px;
+
+    font-size: 22px;
+}
+
+.schedule-medication-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.schedule-medication-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: #263b30;
+}
+
+.schedule-medication-dosage {
+    margin-top: 4px;
+    font-size: 14px;
+    color: #75847b;
+}
+
+.schedule-medication-time {
+    font-size: 15px;
+    font-weight: 600;
+    color: #34794f;
+    white-space: nowrap;
+}
+
+/* Группировка лекарств в расписании */
+
+.schedule-medication-group {
+    margin-bottom: 20px;
+}
+
+.schedule-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    margin-bottom: 12px;
+    padding: 0 4px;
+}
+
+.schedule-group-header h3 {
+    margin: 0;
+
+    font-size: 17px;
+    font-weight: 600;
+    color: #34483b;
+}
+
+.schedule-group-count {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 26px;
+    height: 26px;
+    padding: 0 8px;
+
+    background: #e8f4ec;
+    color: #34794f;
+
+    border-radius: 20px;
+
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.schedule-group-medications {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Кнопка приёма в расписании */
+
+.schedule-taken-button {
+    padding: 8px 12px;
+
+    border: 1px solid #75bd91;
+    border-radius: 10px;
+
+    background: #e8f4ec;
+    color: #34794f;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    white-space: nowrap;
+    cursor: pointer;
+
+    transition: 0.2s;
+}
+
+.schedule-taken-button:active {
+    transform: scale(0.95);
+}
+
+.schedule-taken-button.done {
+    background: #34794f;
+    border-color: #34794f;
+    color: #ffffff;
+}

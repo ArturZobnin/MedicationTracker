@@ -15,6 +15,8 @@
         "inventoryMedicationList"
     );
 
+  const archivedMedicationList = document.getElementById("archivedMedicationList");
+
     // Обновление сводки склада
     function renderInventorySummary() {
         const summary = getInventorySummary(appData);
@@ -104,39 +106,141 @@ editButton.addEventListener("click", () => {
     openEditInventoryMedicationForm(medication.id);
 });
 
-actions.append(replenishButton, adjustmentButton, editButton);
-      
+const archiveButton = document.createElement("button");
+archiveButton.type = "button";
+archiveButton.textContent = "В архив";
+
+archiveButton.addEventListener("click", () => {
+    const confirmed = confirm(
+        `Убрать препарат "${medication.name}" со склада? Если у него есть история или связанные расписания, он будет архивирован. Иначе будет удалён.`
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        const result = deleteInventoryMedication(
+            appData,
+            medication.id
+        );
+
+        saveNewDataStructure(appData);
+        renderInventory();
+
+        if (result.action === "archived") {
+            alert("Препарат перемещён в архив.");
+        } else {
+            alert("Препарат удалён со склада.");
+        }
+    } catch (error) {
+        alert("Не удалось убрать препарат: " + error.message);
+    }
+});
+
+actions.append(
+    replenishButton,
+    adjustmentButton,
+    editButton,
+    archiveButton
+);
+    card.append(header, details, stock, actions);
+
+    return card;
+}
+
+function createArchivedInventoryCard(medication) {
+    const card = document.createElement("div");
+    card.className = "inventory-card";
+
+    const header = document.createElement("div");
+    header.className = "inventory-card-header";
+
+    const name = document.createElement("h3");
+    name.className = "inventory-card-name";
+    name.textContent = medication.name;
+
+    const archivedStatus = document.createElement("span");
+    archivedStatus.className = "inventory-card-status";
+    archivedStatus.textContent = "В архиве";
+
+    header.append(name, archivedStatus);
+
+    const details = document.createElement("div");
+    details.className = "inventory-card-details";
+    details.textContent = medication.form;
+
+    const stock = document.createElement("div");
+    stock.className = "inventory-card-stock";
+    stock.textContent = `Остаток: ${medication.quantity} ${medication.unit}`;
+
+    const actions = document.createElement("div");
+    actions.className = "inventory-card-actions";
+
+    const restoreButton = document.createElement("button");
+    restoreButton.type = "button";
+    restoreButton.textContent = "Восстановить";
+
+    restoreButton.addEventListener("click", () => {
+        const confirmed = confirm(
+            `Восстановить препарат "${medication.name}"?`
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            restoreInventoryMedication(appData, medication.id);
+            saveNewDataStructure(appData);
+            renderInventory();
+            alert("Препарат восстановлен.");
+        } catch (error) {
+            alert("Не удалось восстановить препарат: " + error.message);
+        }
+    });
+
+    actions.append(restoreButton);
     card.append(header, details, stock, actions);
 
     return card;
 }
     // Отображение списка складских препаратов
     function renderInventory() {
-        const medications = getActiveInventoryMedications(appData);
+    const medications = getActiveInventoryMedications(appData);
+    const archivedMedications = getArchivedInventoryMedications(appData);
 
-        inventoryMedicationList.replaceChildren();
+    inventoryMedicationList.replaceChildren();
+    archivedMedicationList.replaceChildren();
 
-        if (medications.length === 0) {
-            const emptyMessage = document.createElement("div");
-
-            emptyMessage.className = "placeholder-card";
-            emptyMessage.textContent =
-                "Склад пока пуст. Добавьте первый препарат.";
-
-            inventoryMedicationList.append(emptyMessage);
-
-            renderInventorySummary();
-            return;
-        }
-
+    if (medications.length === 0) {
+        const emptyMessage = document.createElement("div");
+        emptyMessage.className = "placeholder-card";
+        emptyMessage.textContent = "Склад пока пуст. Добавьте первый препарат.";
+        inventoryMedicationList.append(emptyMessage);
+    } else {
         medications.forEach(medication => {
             inventoryMedicationList.append(
                 createInventoryCard(medication)
             );
         });
-
-        renderInventorySummary();
     }
+
+    if (archivedMedications.length === 0) {
+        const emptyMessage = document.createElement("div");
+        emptyMessage.className = "placeholder-card";
+        emptyMessage.textContent = "Архив пуст.";
+        archivedMedicationList.append(emptyMessage);
+    } else {
+        archivedMedications.forEach(medication => {
+            archivedMedicationList.append(
+                createArchivedInventoryCard(medication)
+            );
+        });
+    }
+
+    renderInventorySummary();
+}
 
   
     // Открытие формы добавления препарата

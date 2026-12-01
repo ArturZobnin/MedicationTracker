@@ -372,95 +372,124 @@
 
         <form id="inventoryMedicationForm">
 
-            <label for="inventoryMedicationName">
-                Название препарата
-            </label>
 
-            <input
-                type="text"
-                id="inventoryMedicationName"
-                placeholder="Например, Тирозол"
-                required
-            >
+    <div class="inventory-form-section">
+        <h3 class="inventory-form-section-title">
+            Основная информация
+        </h3>
 
-            <label for="inventoryMedicationFormType">
-    Форма выпуска
-</label>
+        <label for="inventoryMedicationName">
+            Название препарата
+        </label>
 
-<select id="inventoryMedicationFormType" required>
-    <option value="">Выберите форму выпуска</option>
-    <option value="Таблетки">Таблетки</option>
-    <option value="Капсулы">Капсулы</option>
-    <option value="Ампулы">Ампулы</option>
-    <option value="Саше">Саше</option>
-    <option value="Раствор">Раствор</option>
-    <option value="Капли">Капли</option>
-    <option value="Сироп">Сироп</option>
-    <option value="Мазь">Мазь</option>
-    <option value="Крем">Крем</option>
-    <option value="Гель">Гель</option>
-    <option value="Спрей">Спрей</option>
-</select>
+        <input
+            type="text"
+            id="inventoryMedicationName"
+            placeholder="Например, Тирозол"
+            required
+        >
 
-            <label for="inventoryTrackingMode">
-                Режим учёта
-            </label>
+        <label for="inventoryMedicationFormType">
+            Форма выпуска
+        </label>
 
-            <select id="inventoryTrackingMode" required>
+        <select id="inventoryMedicationFormType" required>
+            <option value="">Выберите форму выпуска</option>
+            <option value="Таблетки">Таблетки</option>
+            <option value="Капсулы">Капсулы</option>
+            <option value="Ампулы">Ампулы</option>
+            <option value="Саше">Саше</option>
+            <option value="Раствор">Раствор</option>
+            <option value="Капли">Капли</option>
+            <option value="Сироп">Сироп</option>
+            <option value="Мазь">Мазь</option>
+            <option value="Крем">Крем</option>
+            <option value="Гель">Гель</option>
+            <option value="Спрей">Спрей</option>
+        </select>
+    </div>
 
-                <option value="precise">
-                    Дробное количество
-                </option>
+    <div class="inventory-form-section">
+        <h3 class="inventory-form-section-title">
+            Учёт запасов
+        </h3>
 
-                <option value="unit">
-                    Целые единицы
-                </option>
+        <label for="inventoryTrackingMode">
+            Режим учёта
+        </label>
 
-                <option value="usage">
-                    Без автоматического списания
-                </option>
+        <select id="inventoryTrackingMode" required>
+            <option value="precise">Дробное количество</option>
+            <option value="unit">Целые единицы</option>
+            <option value="usage">Без автоматического списания</option>
+        </select>
+      <p class="inventory-form-hint">
+    Дробное количество позволяет учитывать части единиц.
+    Целые единицы используют только целые числа.
+    При ручном учёте отметка о приёме не уменьшает остаток автоматически.
+      </p>
 
-            </select>
+        <label for="inventoryMedicationUnit">
+            Единица учёта
+        </label>
 
-            <label for="inventoryMedicationQuantity">
-                Начальный остаток
-            </label>
+        <select id="inventoryMedicationUnit" required>
+            <option value="">Сначала выберите форму выпуска</option>
+        </select>
+      <p class="inventory-form-hint">
+    Единица, в которой приложение будет хранить и отображать остаток препарата.
+      </p>
+    </div>
 
-            <input
-                type="number"
-                id="inventoryMedicationQuantity"
-                min="0"
-                step="any"
-                value="0"
-                required
-            >
+    <div class="inventory-form-section">
+        <h3 class="inventory-form-section-title">
+            Начальный остаток
+        </h3>
 
-            <label for="inventoryMedicationUnit">
-    Единица учёта
-</label>
+<div class="inventory-form-fields-row">
 
-<select id="inventoryMedicationUnit" required>
-    <option value="">Сначала выберите форму выпуска</option>
-</select>
-            <label for="inventoryWarningThreshold">
-                Порог предупреждения
-            </label>
+    <div class="inventory-form-field">
+        <label for="inventoryMedicationQuantity">
+            Количество
+        </label>
 
-            <input
-                type="number"
-                id="inventoryWarningThreshold"
-                min="0"
-                step="any"
-                value="0"
-                required
-            >
+        <input
+            type="number"
+            id="inventoryMedicationQuantity"
+            min="0"
+            step="any"
+            value="0"
+            required
+        >
+    </div>
 
-            <button
-                type="submit"
-                class="save-button"
-            >
-                Сохранить препарат
-            </button>
+    <div class="inventory-form-field">
+        <label for="inventoryWarningThreshold">
+            Порог предупреждения
+        </label>
+
+        <input
+            type="number"
+            id="inventoryWarningThreshold"
+            min="0"
+            step="any"
+            value="0"
+            required
+        >
+
+    </div>
+
+</div>
+
+    </div>
+
+    <button
+        type="submit"
+        class="save-button"
+    >
+        Сохранить препарат
+    </button>
+
 
         </form>
 

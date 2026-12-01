@@ -1041,3 +1041,144 @@
 .schedule-week-track.is-dragging {
     transition: none;
 }
+
+/* Форма добавления препарата на склад */
+
+#inventoryMedicationForm {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#inventoryMedicationForm label {
+    font-size: 13px;
+    font-weight: 650;
+    color: #536057;
+    margin-top: 8px;
+}
+
+#inventoryMedicationForm input,
+#inventoryMedicationForm select {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 1px solid #dfe7e1;
+    border-radius: 14px;
+    background: #f8faf8;
+    color: #1d2922;
+    font-family: inherit;
+    font-size: 16px;
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+}
+
+#inventoryMedicationForm input:focus,
+#inventoryMedicationForm select:focus {
+    border-color: #287345;
+    background: #ffffff;
+}
+
+#inventoryMedicationForm .save-button {
+    width: 100%;
+    min-height: 50px;
+    margin-top: 16px;
+    border-radius: 14px;
+}
+
+
+/* Смысловые блоки формы добавления препарата */
+
+#inventoryMedicationForm {
+    gap: 16px;
+}
+
+.inventory-form-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    padding: 16px;
+
+    background: #f8faf8;
+    border: 1px solid #e5ebe7;
+    border-radius: 16px;
+}
+
+.inventory-form-section-title {
+    margin-bottom: 4px;
+
+    font-size: 15px;
+    font-weight: 700;
+    color: #287345;
+}
+
+#inventoryMedicationForm .inventory-form-section label {
+    margin: 6px 0 0;
+
+    font-size: 13px;
+    font-weight: 600;
+    color: #536057;
+}
+
+#inventoryMedicationForm .inventory-form-section input,
+#inventoryMedicationForm .inventory-form-section select {
+    margin: 0;
+}
+
+#inventoryMedicationForm > .save-button {
+    margin-top: 0;
+}
+
+
+/* Двухколоночное расположение полей остатков */
+
+.inventory-form-fields-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.inventory-form-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 8px;
+}
+
+.inventory-form-field input {
+    min-width: 0;
+}
+
+/* Узкие экраны */
+
+@media (max-width: 360px) {
+    .inventory-form-fields-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+.inventory-form-field label {
+    min-height: 36px;
+    display: flex;
+    align-items: flex-end;
+}
+
+
+/* Пояснения к полям формы */
+
+.inventory-form-hint {
+    margin: 0;
+    padding: 0 2px;
+
+    font-size: 12px;
+    line-height: 1.5;
+    font-weight: 400;
+    color: #849087;
+}
+
+
+.inventory-form-section-title {
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e5ebe7;
+}

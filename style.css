@@ -1182,3 +1182,49 @@
     padding-bottom: 10px;
     border-bottom: 1px solid #e5ebe7;
 }
+
+
+/* Горизонтальные панели вкладки «Склад» */
+
+.stock-sections {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.stock-sections-viewport {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    touch-action: pan-y;
+    transition: height 0.25s ease;
+}
+
+.stock-sections-track {
+    display: flex;
+    width: 300%;
+  align-items: flex-start;
+    transform: translateX(0);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stock-sections-track.is-dragging {
+    transition: none;
+}
+
+
+.stock-panel {
+    flex: 0 0 33.333333%;
+    width: 33.333333%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding-right: 6px;
+}
+
+
+
+
+
+
+position: relative;

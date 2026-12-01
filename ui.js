@@ -1555,6 +1555,127 @@ scheduleWeekViewport.addEventListener("touchcancel", () => {
         "translateX(-33.333333%)";
 }, { passive: true });
 
+  
+/* Переключение разделов склада свайпами */
+
+const stockSectionsViewport =
+    document.querySelector(".stock-sections-viewport");
+
+const stockSectionsTrack =
+    document.getElementById("stockSectionsTrack");
+
+let stockActivePanel = 0;
+
+let stockTouchStartX = 0;
+let stockTouchStartY = 0;
+let stockTouchCurrentX = 0;
+
+let stockIsDragging = false;
+let stockIsHorizontalSwipe = false;
+
+const stockSwipeThreshold = 60;
+
+function updateStockPanel() {
+    stockSectionsTrack.style.transform =
+        `translateX(-${stockActivePanel * 33.333333}%)`;
+
+    const activePanel =
+        stockSectionsTrack.children[stockActivePanel];
+
+    const contentHeight = activePanel.scrollHeight;
+
+    const viewportHeight = Math.max(
+        contentHeight,
+        window.innerHeight * 0.6
+    );
+
+    stockSectionsViewport.style.height =
+        `${viewportHeight}px`;
+}
+
+stockSectionsTrack.addEventListener("touchstart", event => {
+    const touch = event.touches[0];
+
+    stockTouchStartX = touch.clientX;
+    stockTouchStartY = touch.clientY;
+    stockTouchCurrentX = touch.clientX;
+
+    stockIsDragging = true;
+    stockIsHorizontalSwipe = false;
+}, { passive: true });
+
+stockSectionsTrack.addEventListener("touchmove", event => {
+    if (!stockIsDragging) return;
+
+    const touch = event.touches[0];
+
+    const deltaX = touch.clientX - stockTouchStartX;
+    const deltaY = touch.clientY - stockTouchStartY;
+
+    if (!stockIsHorizontalSwipe) {
+        if (Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) {
+            return;
+        }
+
+        if (Math.abs(deltaY) > Math.abs(deltaX)) {
+            stockIsDragging = false;
+            return;
+        }
+
+        stockIsHorizontalSwipe = true;
+        stockSectionsTrack.classList.add("is-dragging");
+    }
+
+    event.preventDefault();
+
+    stockTouchCurrentX = touch.clientX;
+
+    const offset = stockActivePanel * 33.333333;
+
+    stockSectionsTrack.style.transform =
+        `translateX(calc(-${offset}% + ${deltaX}px))`;
+}, { passive: false });
+
+stockSectionsTrack.addEventListener("touchend", event => {
+    if (!stockIsDragging) return;
+
+    if (event.changedTouches.length > 0) {
+        stockTouchCurrentX = event.changedTouches[0].clientX;
+    }
+
+    stockIsDragging = false;
+
+    if (!stockIsHorizontalSwipe) return;
+
+    stockIsHorizontalSwipe = false;
+
+    const deltaX = stockTouchCurrentX - stockTouchStartX;
+
+    stockSectionsTrack.classList.remove("is-dragging");
+
+    if (Math.abs(deltaX) >= stockSwipeThreshold) {
+        if (deltaX < 0 && stockActivePanel < 2) {
+            stockActivePanel++;
+        } else if (deltaX > 0 && stockActivePanel > 0) {
+            stockActivePanel--;
+        }
+    }
+
+    updateStockPanel();
+}, { passive: true });
+
+stockSectionsTrack.addEventListener("touchcancel", () => {
+    if (!stockIsDragging) return;
+
+    stockIsDragging = false;
+    stockIsHorizontalSwipe = false;
+
+    stockSectionsTrack.classList.remove("is-dragging");
+
+    updateStockPanel();
+}, { passive: true });
+
+
 
   // Отображение активных расписаний
 function renderSchedule() {
@@ -1654,8 +1775,12 @@ window.switchPage = function(pageId, navElement) {
     }
 
     if (pageId === "stockPage") {
-        renderInventory();
-    }
+    renderInventory();
+
+    requestAnimationFrame(() => {
+        updateStockPanel();
+    });
+}
 };
 
     // Первоначальная отрисовка

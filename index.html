@@ -116,49 +116,71 @@
     <!-- Вкладка Склад -->
 <section id="stockPage" class="page">
 
-    <div class="section-header">
-        <h2 class="section-title">Склад лекарств</h2>
 
-        <button
-            class="add-button"
-            onclick="openInventoryMedicationForm()"
-        >
-            + Добавить
-        </button>
+  <div class="stock-sections">
+
+    <div class="stock-sections-viewport">
+        <div id="stockSectionsTrack" class="stock-sections-track">
+    <div class="stock-panel stock-panel-inventory">
+
+        <div class="section-header">
+            <h2 class="section-title">Склад лекарств</h2>
+
+            <button
+                class="add-button"
+                onclick="openInventoryMedicationForm()"
+            >
+                + Добавить
+            </button>
+        </div>
+
+        <div class="stock-summary">
+
+            <div class="stock-summary-card">
+                <span class="stock-summary-value" id="stockTotal">0</span>
+                <span class="stock-summary-label">Всего</span>
+            </div>
+
+            <div class="stock-summary-card">
+                <span class="stock-summary-value" id="stockLow">0</span>
+                <span class="stock-summary-label">Заканчиваются</span>
+            </div>
+
+            <div class="stock-summary-card">
+                <span class="stock-summary-value" id="stockEmpty">0</span>
+                <span class="stock-summary-label">Закончились</span>
+            </div>
+
+        </div>
+
+        <div id="inventoryMedicationList"></div>
+
     </div>
 
-    <div class="stock-summary">
+    <div class="stock-panel stock-panel-archive">
 
-        <div class="stock-summary-card">
-            <span class="stock-summary-value" id="stockTotal">0</span>
-            <span class="stock-summary-label">Всего</span>
+        <div class="section-header">
+            <h3 class="section-title">Архив препаратов</h3>
         </div>
 
-        <div class="stock-summary-card">
-            <span class="stock-summary-value" id="stockLow">0</span>
-            <span class="stock-summary-label">Заканчиваются</span>
-        </div>
-
-        <div class="stock-summary-card">
-            <span class="stock-summary-value" id="stockEmpty">0</span>
-            <span class="stock-summary-label">Закончились</span>
-        </div>
+        <div id="archivedMedicationList"></div>
 
     </div>
 
-    <div id="inventoryMedicationList"></div>
+    <div class="stock-panel stock-panel-history">
 
-  <div class="section-header">
-    <h3 class="section-title">Архив препаратов</h3>
-</div>
+        <div class="section-header">
+            <h3 class="section-title">Журнал складских операций</h3>
+        </div>
 
-<div id="archivedMedicationList"></div>
+        <div id="inventoryHistoryList"></div>
 
-  <div class="section-header">
-    <h3 class="section-title">Журнал складских операций</h3>
-</div>
+    </div>
+                  </div>
+    </div>
 
-<div id="inventoryHistoryList"></div>
+  </div>
+
 
 </section>
   

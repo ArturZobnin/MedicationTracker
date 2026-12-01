@@ -17,6 +17,8 @@
 
   const archivedMedicationList = document.getElementById("archivedMedicationList");
 
+  const inventoryHistoryList = document.getElementById("inventoryHistoryList");
+
     // Обновление сводки склада
     function renderInventorySummary() {
         const summary = getInventorySummary(appData);
@@ -25,6 +27,69 @@
         stockLow.textContent = summary.low;
         stockEmpty.textContent = summary.empty;
     }
+
+  function createInventoryHistoryCard(operation) {
+    const card = document.createElement("div");
+    card.className = "inventory-card";
+
+    const medication = appData.inventory.find(
+        item => item.id === operation.medicationId
+    );
+
+    const header = document.createElement("div");
+    header.className = "inventory-card-header";
+
+    const name = document.createElement("h3");
+    name.className = "inventory-card-name";
+    name.textContent = medication
+        ? medication.name
+        : "Препарат удалён";
+
+    const type = document.createElement("span");
+    type.className = "inventory-card-status";
+
+    const operationTypes = {
+        initial: "Начальный остаток",
+        replenishment: "Пополнение",
+        manual_adjustment: "Корректировка",
+        intake: "Приём препарата",
+        intake_undo: "Отмена приёма"
+    };
+
+    type.textContent = operationTypes[operation.type]
+        || "Операция";
+
+    header.append(name, type);
+
+    const quantity = document.createElement("div");
+    quantity.className = "inventory-card-stock";
+
+    if (operation.type === "manual_adjustment") {
+        const sign = operation.direction === "increase"
+            ? "+"
+            : "-";
+
+        quantity.textContent =
+            `${sign}${operation.quantity} ${medication?.unit || ""}`;
+    } else {
+        quantity.textContent =
+            `${operation.quantity} ${medication?.unit || ""}`;
+    }
+
+    const reason = document.createElement("div");
+    reason.className = "inventory-card-details";
+    reason.textContent = operation.reason || "Причина не указана";
+
+    const date = document.createElement("div");
+    date.className = "inventory-card-details";
+
+    date.textContent = new Date(operation.createdAt)
+        .toLocaleString("ru-RU");
+
+    card.append(header, quantity, reason, date);
+
+    return card;
+  }
 
     // Создание карточки складского препарата
     function createInventoryCard(medication) {
@@ -205,6 +270,30 @@ function createArchivedInventoryCard(medication) {
 
     return card;
 }
+
+  function renderInventoryHistory() {
+    inventoryHistoryList.replaceChildren();
+
+    const operations = [...appData.inventoryHistory].sort(
+        (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+    );
+
+    if (operations.length === 0) {
+        const emptyMessage = document.createElement("div");
+        emptyMessage.className = "placeholder-card";
+        emptyMessage.textContent = "История операций пока пуста.";
+
+        inventoryHistoryList.append(emptyMessage);
+        return;
+    }
+
+    operations.forEach(operation => {
+        inventoryHistoryList.append(
+            createInventoryHistoryCard(operation)
+        );
+    });
+  }
+
     // Отображение списка складских препаратов
     function renderInventory() {
     const medications = getActiveInventoryMedications(appData);
@@ -240,6 +329,7 @@ function createArchivedInventoryCard(medication) {
     }
 
     renderInventorySummary();
+    renderInventoryHistory();
 }
 
   

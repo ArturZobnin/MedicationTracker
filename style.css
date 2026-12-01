@@ -711,3 +711,163 @@
     border-color: #34794f;
     color: #ffffff;
 }
+
+/* ================================
+   Склад лекарств
+================================ */
+
+.stock-summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.stock-summary-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    min-width: 0;
+    padding: 16px 8px;
+
+    background: #ffffff;
+    border: 1px solid #e5ebe7;
+    border-radius: 16px;
+}
+
+.stock-summary-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: #287345;
+}
+
+.stock-summary-label {
+    font-size: 11px;
+    color: #78857c;
+    text-align: center;
+}
+
+#inventoryMedicationList {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Карточки препаратов на складе */
+
+.inventory-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    padding: 16px;
+
+    background: #ffffff;
+    border: 1px solid #e5ebe7;
+    border-radius: 16px;
+}
+
+.inventory-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.inventory-card-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: #263b2e;
+}
+
+.inventory-card-details {
+    font-size: 13px;
+    color: #78857c;
+}
+
+.inventory-card-stock {
+    font-size: 14px;
+    font-weight: 600;
+    color: #287345;
+}
+
+.inventory-card-stock.low {
+    color: #c18424;
+}
+
+.inventory-card-stock.empty {
+    color: #c44747;
+}
+
+.inventory-card-status {
+    align-self: flex-start;
+    padding: 5px 9px;
+
+    border-radius: 8px;
+    background: #e9f5ed;
+
+    font-size: 11px;
+    font-weight: 600;
+    color: #287345;
+}
+
+.inventory-card-status.low {
+    background: #fff3dc;
+    color: #a56a13;
+}
+
+.inventory-card-status.empty {
+    background: #fdeaea;
+    color: #b63838;
+}
+
+.inventory-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    padding-top: 10px;
+    border-top: 1px solid #edf0ed;
+}
+
+.inventory-card-actions button {
+    flex: 1;
+    min-width: 90px;
+
+    padding: 9px 10px;
+
+    border: 1px solid #dce7df;
+    border-radius: 9px;
+    background: #f7faf8;
+
+    color: #287345;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Отображение активного модального окна */
+.modal.active {
+    display: flex !important;
+}
+
+/* Правильное расположение полей формы склада */
+#inventoryMedicationForm label {
+    display: block;
+    margin: 14px 0 6px;
+}
+
+#inventoryMedicationForm input,
+#inventoryMedicationForm select {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 12px;
+}
+
+#inventoryMedicationForm button {
+    margin-top: 12px;
+    width: 100%;
+}

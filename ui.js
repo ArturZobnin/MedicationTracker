@@ -1,0 +1,343 @@
+
+(() => {
+    "use strict";
+
+    // Загружаем новую структуру данных приложения
+    let appData = loadNewDataStructure();
+
+    // Элементы сводки склада
+    const stockTotal = document.getElementById("stockTotal");
+    const stockLow = document.getElementById("stockLow");
+    const stockEmpty = document.getElementById("stockEmpty");
+
+    // Контейнер списка препаратов
+    const inventoryMedicationList = document.getElementById(
+        "inventoryMedicationList"
+    );
+
+    // Обновление сводки склада
+    function renderInventorySummary() {
+        const summary = getInventorySummary(appData);
+
+        stockTotal.textContent = summary.total;
+        stockLow.textContent = summary.low;
+        stockEmpty.textContent = summary.empty;
+    }
+
+    // Создание карточки складского препарата
+    function createInventoryCard(medication) {
+        const card = document.createElement("div");
+        card.className = "inventory-card";
+
+        const status = getInventoryStockStatus(medication);
+
+        const statusLabels = {
+            normal: "В наличии",
+            low: "Мало",
+            empty: "Закончилось"
+        };
+
+        const header = document.createElement("div");
+        header.className = "inventory-card-header";
+
+        const name = document.createElement("h3");
+        name.className = "inventory-card-name";
+        name.textContent = medication.name;
+
+        const statusElement = document.createElement("span");
+        statusElement.className = "inventory-card-status";
+
+        if (status === "low") {
+            statusElement.classList.add("low");
+        }
+
+        if (status === "empty") {
+            statusElement.classList.add("empty");
+        }
+
+        statusElement.textContent = statusLabels[status];
+
+        header.append(name, statusElement);
+
+        const details = document.createElement("div");
+        details.className = "inventory-card-details";
+        details.textContent = medication.form;
+
+        const stock = document.createElement("div");
+        stock.className = "inventory-card-stock";
+
+        if (status === "low") {
+            stock.classList.add("low");
+        }
+
+        if (status === "empty") {
+            stock.classList.add("empty");
+        }
+
+        stock.textContent =
+            `Остаток: ${medication.quantity} ${medication.unit}`;
+
+        card.append(header, details, stock);
+
+        return card;
+    }
+
+    // Отображение списка складских препаратов
+    function renderInventory() {
+        const medications = getActiveInventoryMedications(appData);
+
+        inventoryMedicationList.replaceChildren();
+
+        if (medications.length === 0) {
+            const emptyMessage = document.createElement("div");
+
+            emptyMessage.className = "placeholder-card";
+            emptyMessage.textContent =
+                "Склад пока пуст. Добавьте первый препарат.";
+
+            inventoryMedicationList.append(emptyMessage);
+
+            renderInventorySummary();
+            return;
+        }
+
+        medications.forEach(medication => {
+            inventoryMedicationList.append(
+                createInventoryCard(medication)
+            );
+        });
+
+        renderInventorySummary();
+    }
+
+  
+    // Открытие формы добавления препарата
+    function openInventoryMedicationForm() {
+        const modal = document.getElementById(
+            "inventoryMedicationModal"
+        );
+
+        const form = document.getElementById(
+            "inventoryMedicationForm"
+        );
+
+        form.reset();
+
+        document.getElementById(
+            "inventoryMedicationQuantity"
+        ).value = "0";
+
+        document.getElementById(
+            "inventoryWarningThreshold"
+        ).value = "0";
+
+        modal.classList.add("active");
+    }
+
+    // Закрытие формы добавления препарата
+    function closeInventoryMedicationForm() {
+        const modal = document.getElementById(
+            "inventoryMedicationModal"
+        );
+
+        modal.classList.remove("active");
+    }
+
+    // Делаем функции доступными для HTML onclick
+    window.openInventoryMedicationForm =
+        openInventoryMedicationForm;
+
+    window.closeInventoryMedicationForm =
+        closeInventoryMedicationForm;
+
+    // Обработка добавления нового препарата
+    const inventoryMedicationForm = document.getElementById(
+        "inventoryMedicationForm"
+    );
+
+    inventoryMedicationForm.addEventListener("submit", event => {
+        event.preventDefault();
+
+        try {
+            const medication = {
+                name: document.getElementById(
+                    "inventoryMedicationName"
+                ).value,
+
+                form: document.getElementById(
+                    "inventoryMedicationFormType"
+                ).value,
+
+                trackingMode: document.getElementById(
+                    "inventoryTrackingMode"
+                ).value,
+
+                quantity: Number(document.getElementById(
+                    "inventoryMedicationQuantity"
+                ).value),
+
+                unit: document.getElementById(
+                    "inventoryMedicationUnit"
+                ).value,
+
+                warningThreshold: Number(document.getElementById(
+                    "inventoryWarningThreshold"
+                ).value)
+            };
+
+            addInventoryMedicationWithInitialStock(
+                appData,
+                medication
+            );
+
+            saveNewDataStructure(appData);
+
+            closeInventoryMedicationForm();
+            renderInventory();
+
+            inventoryMedicationForm.reset();
+
+            alert("Препарат успешно добавлен!");
+
+        } catch (error) {
+            alert("Не удалось добавить препарат: " + error.message);
+        }
+    });
+
+    // Правила складского учёта для форм выпуска
+    const inventoryFormRules = {
+        "Таблетки": {
+            mode: "precise",
+            units: ["таблетки"]
+        },
+        "Капсулы": {
+            mode: "unit",
+            units: ["капсулы"]
+        },
+        "Ампулы": {
+            mode: "unit",
+            units: ["ампулы"]
+        },
+        "Саше": {
+            mode: "unit",
+            units: ["саше"]
+        },
+        "Раствор": {
+            mode: "precise",
+            units: ["мл"]
+        },
+        "Капли": {
+            mode: "precise",
+            units: ["мл", "капли"]
+        },
+        "Сироп": {
+            mode: "precise",
+            units: ["мл"]
+        },
+        "Мазь": {
+            mode: "usage",
+            units: ["г", "тубы"]
+        },
+        "Крем": {
+            mode: "usage",
+            units: ["г", "тубы"]
+        },
+        "Гель": {
+            mode: "usage",
+            units: ["г", "тубы"]
+        },
+        "Спрей": {
+            mode: "usage",
+            units: ["флаконы"]
+        }
+    };
+
+    const inventoryFormType = document.getElementById(
+        "inventoryMedicationFormType"
+    );
+
+    const inventoryUnit = document.getElementById(
+        "inventoryMedicationUnit"
+    );
+
+    const inventoryTrackingMode = document.getElementById(
+        "inventoryTrackingMode"
+    );
+
+    const inventoryQuantity = document.getElementById(
+        "inventoryMedicationQuantity"
+    );
+
+    const inventoryThreshold = document.getElementById(
+        "inventoryWarningThreshold"
+    );
+
+    // Проверка целочисленного ввода
+    function validateInventoryInteger(input) {
+        const isPrecise =
+            inventoryTrackingMode.value === "precise";
+
+        if (
+            !isPrecise &&
+            input.value !== "" &&
+            !Number.isInteger(Number(input.value))
+        ) {
+            input.setCustomValidity(
+                "Для этой формы выпуска допускаются только целые числа."
+            );
+        } else {
+            input.setCustomValidity("");
+        }
+    }
+
+    // Обновление единицы и режима учёта
+    function updateInventoryFormRules() {
+        const rule = inventoryFormRules[inventoryFormType.value];
+
+        inventoryUnit.replaceChildren();
+
+        if (!rule) {
+            inventoryUnit.add(
+                new Option("Сначала выберите форму выпуска", "")
+            );
+
+            inventoryTrackingMode.value = "";
+            return;
+        }
+
+        rule.units.forEach(unit => {
+            inventoryUnit.add(new Option(unit, unit));
+        });
+
+        inventoryTrackingMode.value = rule.mode;
+
+        const isPrecise = rule.mode === "precise";
+
+        inventoryQuantity.step = isPrecise ? "any" : "1";
+        inventoryThreshold.step = isPrecise ? "any" : "1";
+
+        validateInventoryInteger(inventoryQuantity);
+        validateInventoryInteger(inventoryThreshold);
+    }
+
+    // Обработчики регистрируются только один раз
+    inventoryFormType.addEventListener(
+        "change",
+        updateInventoryFormRules
+    );
+
+    inventoryQuantity.addEventListener("input", () => {
+        validateInventoryInteger(inventoryQuantity);
+    });
+
+    inventoryThreshold.addEventListener("input", () => {
+        validateInventoryInteger(inventoryThreshold);
+    });
+
+    // Первоначальная отрисовка
+    renderInventory();
+
+    console.log("Medication Tracker UI загружен");
+    console.log("Данные приложения:", appData);
+
+})();

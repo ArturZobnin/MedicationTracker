@@ -75,7 +75,44 @@
 
 </section>
 
-    <!-- Вкладка История -->
+    <!-- Вкладка Склад -->
+<section id="stockPage" class="page">
+
+    <div class="section-header">
+        <h2 class="section-title">Склад лекарств</h2>
+
+        <button
+            class="add-button"
+            onclick="openInventoryMedicationForm()"
+        >
+            + Добавить
+        </button>
+    </div>
+
+    <div class="stock-summary">
+
+        <div class="stock-summary-card">
+            <span class="stock-summary-value" id="stockTotal">0</span>
+            <span class="stock-summary-label">Всего</span>
+        </div>
+
+        <div class="stock-summary-card">
+            <span class="stock-summary-value" id="stockLow">0</span>
+            <span class="stock-summary-label">Заканчиваются</span>
+        </div>
+
+        <div class="stock-summary-card">
+            <span class="stock-summary-value" id="stockEmpty">0</span>
+            <span class="stock-summary-label">Закончились</span>
+        </div>
+
+    </div>
+
+    <div id="inventoryMedicationList"></div>
+
+</section>
+  
+  <!-- Вкладка История -->
     <section id="historyPage" class="page">
 
         <h2 class="section-title">История приёма</h2>
@@ -263,6 +300,125 @@
 
 </div>
 
+  
+<!-- Форма добавления препарата на склад -->
+<div id="inventoryMedicationModal" class="modal">
+
+    <div class="modal-content">
+
+        <div class="modal-header">
+
+            <h2>Новый препарат</h2>
+
+            <button
+                type="button"
+                class="close-button"
+                onclick="closeInventoryMedicationForm()"
+            >
+                ×
+            </button>
+
+        </div>
+
+        <form id="inventoryMedicationForm">
+
+            <label for="inventoryMedicationName">
+                Название препарата
+            </label>
+
+            <input
+                type="text"
+                id="inventoryMedicationName"
+                placeholder="Например, Тирозол"
+                required
+            >
+
+            <label for="inventoryMedicationFormType">
+    Форма выпуска
+</label>
+
+<select id="inventoryMedicationFormType" required>
+    <option value="">Выберите форму выпуска</option>
+    <option value="Таблетки">Таблетки</option>
+    <option value="Капсулы">Капсулы</option>
+    <option value="Ампулы">Ампулы</option>
+    <option value="Саше">Саше</option>
+    <option value="Раствор">Раствор</option>
+    <option value="Капли">Капли</option>
+    <option value="Сироп">Сироп</option>
+    <option value="Мазь">Мазь</option>
+    <option value="Крем">Крем</option>
+    <option value="Гель">Гель</option>
+    <option value="Спрей">Спрей</option>
+</select>
+
+            <label for="inventoryTrackingMode">
+                Режим учёта
+            </label>
+
+            <select id="inventoryTrackingMode" required>
+
+                <option value="precise">
+                    Дробное количество
+                </option>
+
+                <option value="unit">
+                    Целые единицы
+                </option>
+
+                <option value="usage">
+                    Без автоматического списания
+                </option>
+
+            </select>
+
+            <label for="inventoryMedicationQuantity">
+                Начальный остаток
+            </label>
+
+            <input
+                type="number"
+                id="inventoryMedicationQuantity"
+                min="0"
+                step="any"
+                value="0"
+                required
+            >
+
+            <label for="inventoryMedicationUnit">
+    Единица учёта
+</label>
+
+<select id="inventoryMedicationUnit" required>
+    <option value="">Сначала выберите форму выпуска</option>
+</select>
+            <label for="inventoryWarningThreshold">
+                Порог предупреждения
+            </label>
+
+            <input
+                type="number"
+                id="inventoryWarningThreshold"
+                min="0"
+                step="any"
+                value="0"
+                required
+            >
+
+            <button
+                type="submit"
+                class="save-button"
+            >
+                Сохранить препарат
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
 </main>
 
     </div>
@@ -285,6 +441,14 @@
         Расписание
     </div>
 
+  <div
+    class="nav-item"
+    onclick="switchPage('stockPage', this)"
+>
+    <div class="nav-icon">▤</div>
+    Склад
+  </div>
+
     <div
         class="nav-item"
         onclick="switchPage('historyPage', this)"
@@ -305,5 +469,6 @@
 
 
 <script src="app.js"></script>
+<script src="ui.js"></script>
 </body>
 </html>

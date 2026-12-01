@@ -88,7 +88,15 @@
         openReplenishmentForm(medication.id);
     });
 
-    actions.append(replenishButton);
+    const adjustmentButton = document.createElement("button");
+adjustmentButton.type = "button";
+adjustmentButton.textContent = "Корректировка";
+
+adjustmentButton.addEventListener("click", () => {
+    openAdjustmentForm(medication.id);
+});
+
+actions.append(replenishButton, adjustmentButton);
 
     card.append(header, details, stock, actions);
 
@@ -194,6 +202,39 @@
     ).classList.add("active");
   }
 
+  function openAdjustmentForm(medicationId) {
+    const medication = appData.inventory.find(
+        item => item.id === medicationId
+    );
+
+    if (!medication) {
+        alert("Препарат не найден.");
+        return;
+    }
+
+    const form = document.getElementById("adjustmentForm");
+    form.reset();
+
+    document.getElementById("adjustmentMedicationId").value = medication.id;
+    document.getElementById("adjustmentMedicationName").value = medication.name;
+
+    const quantityInput = document.getElementById("adjustmentQuantity");
+
+    if (medication.trackingMode === "precise") {
+        quantityInput.step = "any";
+        quantityInput.min = "0.000001";
+    } else {
+        quantityInput.step = "1";
+        quantityInput.min = "1";
+    }
+
+    document.getElementById("adjustmentModal").classList.add("active");
+  }
+
+  function closeAdjustmentForm() {
+    document.getElementById("adjustmentModal").classList.remove("active");
+  }
+
   function closeReplenishmentForm() {
     document.getElementById(
         "replenishmentModal"
@@ -208,6 +249,8 @@
         closeInventoryMedicationForm;
 
   window.closeReplenishmentForm = closeReplenishmentForm;
+
+  window.closeAdjustmentForm = closeAdjustmentForm;
 
     // Обработка добавления нового препарата
     const inventoryMedicationForm = document.getElementById(
@@ -315,6 +358,46 @@ replenishmentForm.addEventListener("submit", event => {
         alert(
             "Не удалось пополнить остаток: " + error.message
         );
+    }
+});
+
+  const adjustmentForm = document.getElementById("adjustmentForm");
+
+adjustmentForm.addEventListener("submit", event => {
+    event.preventDefault();
+
+    try {
+        const medicationId = document.getElementById("adjustmentMedicationId").value;
+        const quantity = Number(document.getElementById("adjustmentQuantity").value);
+        const direction = document.getElementById("adjustmentDirection").value;
+        const reason = document.getElementById("adjustmentReason").value.trim();
+
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+            alert("Укажи корректное количество корректировки.");
+            return;
+        }
+
+        if (!reason) {
+            alert("Укажи причину корректировки.");
+            return;
+        }
+
+        adjustInventoryMedication(
+            appData,
+            medicationId,
+            quantity,
+            direction,
+            reason
+        );
+
+        saveNewDataStructure(appData);
+        closeAdjustmentForm();
+        renderInventory();
+        adjustmentForm.reset();
+
+        alert("Остаток успешно скорректирован.");
+    } catch (error) {
+        alert("Не удалось скорректировать остаток: " + error.message);
     }
 });
 

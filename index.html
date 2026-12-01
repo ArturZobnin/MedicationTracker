@@ -490,6 +490,95 @@
 
 </div>
 
+  <!-- Форма ручной корректировки -->
+<div id="adjustmentModal" class="modal">
+
+    <div class="modal-content">
+
+        <div class="modal-header">
+
+            <h2>Корректировка остатка</h2>
+
+            <button
+                type="button"
+                class="close-button"
+                onclick="closeAdjustmentForm()"
+            >
+                ×
+            </button>
+
+        </div>
+
+        <form id="adjustmentForm">
+
+            <input
+                type="hidden"
+                id="adjustmentMedicationId"
+            >
+
+            <label for="adjustmentMedicationName">
+                Препарат
+            </label>
+
+            <input
+                type="text"
+                id="adjustmentMedicationName"
+                readonly
+            >
+
+            <label for="adjustmentDirection">
+                Направление корректировки
+            </label>
+
+            <select
+                id="adjustmentDirection"
+                required
+            >
+                <option value="decrease">
+                    Уменьшить остаток
+                </option>
+
+                <option value="increase">
+                    Увеличить остаток
+                </option>
+            </select>
+
+            <label for="adjustmentQuantity">
+                Количество
+            </label>
+
+            <input
+                type="number"
+                id="adjustmentQuantity"
+                min="0"
+                step="any"
+                required
+            >
+
+            <label for="adjustmentReason">
+                Причина корректировки
+            </label>
+
+            <input
+                type="text"
+                id="adjustmentReason"
+                placeholder="Например: испорчено 2 таблетки"
+                required
+            >
+
+            <button
+                type="submit"
+                class="save-button"
+            >
+                Сохранить корректировку
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
 
 </main>
 

@@ -42,36 +42,74 @@
         <div class="section-header">
 
     <h2 class="section-title">Сегодня</h2>
-
-    <button
-        class="add-button"
-        onclick="openMedicationForm()"
-    >
-        + Добавить
-    </button>
-
 </div>
 
-        <div id="medicationList"></div>
+        <div id="medicationList" hidden></div>
+        <div id="todayMedicationList"></div>
 
     </section>
 
 <!-- Вкладка Расписание -->
 <section id="schedulePage" class="page">
 
-    <h2 class="section-title">Расписание</h2>
+    <div class="section-header">
+        <h2 class="section-title">Расписание</h2>
 
-    <div class="schedule-week">
-
-        <div class="schedule-week-header">
-            <h3>Дни недели</h3>
-        </div>
-
-        <div id="scheduleWeekDays" class="schedule-week-days"></div>
-
+        <button
+            class="add-button"
+            type="button"
+            onclick="openMedicationScheduleForm()"
+        >
+            + Добавить
+        </button>
     </div>
 
+<div class="schedule-week">
+    <div class="schedule-week-header">
+        <h3 id="scheduleWeekTitle">Дни недели</h3>
+    </div>
+
+    <div class="schedule-week-viewport">
+    <div id="scheduleWeekTrack" class="schedule-week-track">
+
+        <div
+            id="scheduleWeekDaysPrevious"
+            class="schedule-week-days schedule-week-panel"
+        ></div>
+
+        <div
+            id="scheduleWeekDays"
+            class="schedule-week-days schedule-week-panel"
+        ></div>
+
+        <div
+            id="scheduleWeekDaysNext"
+            class="schedule-week-days schedule-week-panel"
+        ></div>
+
+    </div>
+</div>
+</div>
+
     <div id="scheduleMedicationList"></div>
+
+  <!-- Форма создания расписания -->
+<div id="medicationScheduleModal" class="modal">
+    <div class="modal-content">
+        <h3>Новое расписание</h3>
+
+        <div id="medicationScheduleFormContent"></div>
+
+        <div class="modal-actions">
+            <button
+                type="button"
+                onclick="closeMedicationScheduleForm()"
+            >
+                Закрыть
+            </button>
+        </div>
+    </div>
+</div>
 
 </section>
 

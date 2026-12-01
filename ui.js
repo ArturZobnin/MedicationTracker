@@ -19,6 +19,37 @@
 
   const inventoryHistoryList = document.getElementById("inventoryHistoryList");
 
+  const todayMedicationList = document.getElementById("todayMedicationList");
+
+  const scheduleMedicationList = document.getElementById("scheduleMedicationList");
+const medicationScheduleModal = document.getElementById("medicationScheduleModal");
+const medicationScheduleFormContent = document.getElementById("medicationScheduleFormContent");
+
+  // Состояние недельного календаря
+let selectedScheduleDate = new Date();
+let scheduleWeekStart = new Date();
+
+function normalizeScheduleDate(date) {
+    const normalized = new Date(date);
+    normalized.setHours(0, 0, 0, 0);
+    return normalized;
+}
+
+function getScheduleWeekStart(date) {
+    const normalized = normalizeScheduleDate(date);
+    const day = normalized.getDay();
+
+    // Понедельник — начало недели
+    const difference = day === 0 ? -6 : 1 - day;
+
+    normalized.setDate(normalized.getDate() + difference);
+
+    return normalized;
+}
+
+selectedScheduleDate = normalizeScheduleDate(new Date());
+scheduleWeekStart = getScheduleWeekStart(selectedScheduleDate);
+
     // Обновление сводки склада
     function renderInventorySummary() {
         const summary = getInventorySummary(appData);
@@ -331,6 +362,359 @@ function createArchivedInventoryCard(medication) {
     renderInventorySummary();
     renderInventoryHistory();
 }
+
+  // Открытие формы создания расписания
+function openMedicationScheduleForm() {
+    medicationScheduleFormContent.replaceChildren();
+
+    const medications = getActiveInventoryMedications(appData);
+
+    if (medications.length === 0) {
+        const message = document.createElement("div");
+        message.className = "placeholder-card";
+        message.textContent =
+            "Сначала добавьте препарат на склад, чтобы создать расписание.";
+
+        medicationScheduleFormContent.append(message);
+} else {
+    medicationScheduleFormContent.innerHTML = `
+        <form id="medicationScheduleForm">
+
+            <label for="scheduleMedicationId">
+                Препарат
+            </label>
+            <select id="scheduleMedicationId" required>
+                <option value="">Выберите препарат</option>
+            </select>
+
+            <label for="scheduleDosage">
+                Дозировка
+            </label>
+            <input
+                id="scheduleDosage"
+                type="text"
+                placeholder="Например: 1 таблетка"
+                required
+            >
+
+            <label for="scheduleQuantity">
+                Количество на один приём
+            </label>
+            <input
+                id="scheduleQuantity"
+                type="number"
+                min="0.000001"
+                step="any"
+                value="1"
+                required
+            >
+
+            <div id="scheduleQuantityUnit"></div>
+
+
+<label>Дни приёма</label>
+
+<div class="days-selector">
+
+    <label class="day-option">
+        <input type="checkbox" name="scheduleDay" value="1">
+        <span>Пн</span>
+    </label>
+
+    <label class="day-option">
+        <input type="checkbox" name="scheduleDay" value="2">
+        <span>Вт</span>
+    </label>
+
+    <label class="day-option">
+        <input type="checkbox" name="scheduleDay" value="3">
+        <span>Ср</span>
+    </label>
+
+    <label class="day-option">
+        <input type="checkbox" name="scheduleDay" value="4">
+        <span>Чт</span>
+    </label>
+
+    <label class="day-option">
+        <input type="checkbox" name="scheduleDay" value="5">
+        <span>Пт</span>
+    </label>
+
+    <label class="day-option">
+        <input type="checkbox" name="scheduleDay" value="6">
+        <span>Сб</span>
+    </label>
+
+    <label class="day-option">
+        <input type="checkbox" name="scheduleDay" value="7">
+        <span>Вс</span>
+    </label>
+
+</div>
+
+
+            <label>Время приёма</label>
+
+<div id="scheduleTimesContainer">
+    <div class="schedule-time-row">
+        <input
+            type="time"
+            class="schedule-time-input"
+            value="09:00"
+            required
+        >
+    </div>
+</div>
+
+<button
+    type="button"
+    id="addScheduleTimeButton"
+>
+    + Добавить время
+</button>
+
+            <button type="submit" class="add-button">
+                Создать расписание
+            </button>
+
+        </form>
+    `;
+
+    const medicationSelect = document.getElementById(
+        "scheduleMedicationId"
+    );
+
+    medications.forEach(medication => {
+        medicationSelect.add(
+            new Option(medication.name, medication.id)
+        );
+    });
+
+      const quantityInput = document.getElementById("scheduleQuantity");
+const quantityUnit = document.getElementById("scheduleQuantityUnit");
+
+function updateScheduleQuantitySettings() {
+    const medication = medications.find(
+        item => item.id === medicationSelect.value
+    );
+
+    if (!medication) {
+        quantityUnit.textContent = "";
+        quantityInput.step = "any";
+        return;
+    }
+
+    quantityUnit.textContent = `Единица измерения: ${medication.unit}`;
+
+    if (medication.trackingMode === "precise") {
+        quantityInput.step = "any";
+    } else {
+        quantityInput.step = "1";
+        quantityInput.value = "1";
+    }
+}
+
+medicationSelect.addEventListener(
+    "change",
+    updateScheduleQuantitySettings
+);
+
+updateScheduleQuantitySettings();
+
+      const timesContainer = document.getElementById(
+    "scheduleTimesContainer"
+);
+
+const addTimeButton = document.getElementById(
+    "addScheduleTimeButton"
+);
+
+addTimeButton.addEventListener("click", () => {
+    const row = document.createElement("div");
+    row.className = "schedule-time-row";
+
+    const timeInput = document.createElement("input");
+    timeInput.type = "time";
+    timeInput.className = "schedule-time-input";
+    timeInput.value = "12:00";
+    timeInput.required = true;
+
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.textContent = "Удалить";
+
+    removeButton.addEventListener("click", () => {
+        row.remove();
+    });
+
+    row.append(timeInput, removeButton);
+    timesContainer.append(row);
+});
+}
+
+    medicationScheduleModal.classList.add("active");
+}
+
+// Закрытие формы создания расписания
+function closeMedicationScheduleForm() {
+    medicationScheduleModal.classList.remove("active");
+}
+
+// Экспорт функций для HTML onclick
+window.openMedicationScheduleForm = openMedicationScheduleForm;
+window.closeMedicationScheduleForm = closeMedicationScheduleForm;
+
+    // Создание карточки приёма на сегодня
+    function createTodayMedicationCard(event) {
+        const card = document.createElement("div");
+        card.className = "inventory-card";
+
+        const header = document.createElement("div");
+        header.className = "inventory-card-header";
+
+        const name = document.createElement("h3");
+        name.className = "inventory-card-name";
+        name.textContent = event.medicationName;
+
+        const status = document.createElement("span");
+        status.className = "inventory-card-status";
+
+        const statusLabels = {
+            pending: "Ожидает приёма",
+            taken: "Принято",
+            undone: "Приём отменён"
+        };
+
+        status.textContent = statusLabels[event.status]
+            || "Неизвестный статус";
+
+        header.append(name, status);
+
+        const time = document.createElement("div");
+        time.className = "inventory-card-stock";
+        time.textContent = event.time;
+
+        const details = document.createElement("div");
+        details.className = "inventory-card-details";
+        details.textContent =
+            `${event.medicationForm} · ${event.dosage}`;
+
+        const quantity = document.createElement("div");
+        quantity.className = "inventory-card-details";
+        quantity.textContent =
+            `Количество на приём: ${event.quantityPerIntake} ${event.unit}`;
+
+        card.append(header, time, details, quantity);
+
+        const actions = document.createElement("div");
+        actions.className = "inventory-card-actions";
+
+        if (event.status === "pending") {
+            const confirmButton = document.createElement("button");
+            confirmButton.type = "button";
+            confirmButton.textContent = "Принять";
+            confirmButton.className = "taken-button";
+
+            confirmButton.addEventListener("click", () => {
+                try {
+                    confirmMedicationIntake(appData, event);
+                    saveNewDataStructure(appData);
+                    renderToday();
+                    renderInventory();
+
+                    alert("Приём подтверждён.");
+                } catch (error) {
+                    alert(error.message);
+                }
+            });
+
+            actions.append(confirmButton);
+        }
+
+        if (event.status === "taken") {
+            const undoButton = document.createElement("button");
+            undoButton.type = "button";
+            undoButton.textContent = "Отменить приём";
+            undoButton.className = "taken-button done";
+
+            undoButton.addEventListener("click", () => {
+                try {
+                    undoMedicationIntake(appData, event.id);
+                    saveNewDataStructure(appData);
+                    renderToday();
+                    renderInventory();
+
+                    alert("Подтверждение приёма отменено.");
+                } catch (error) {
+                    alert(error.message);
+                }
+            });
+
+            actions.append(undoButton);
+        }
+
+        if (actions.children.length > 0) {
+            card.append(actions);
+        }
+
+        return card;
+    }
+
+
+    // Отображение приёмов на сегодня
+    function renderToday() {
+
+          // Обновление прогресса приёма лекарств
+    const dailySummary = getDailyIntakeSummary(
+        appData,
+        new Date()
+    );
+
+    const progressNumbers = document.getElementById(
+        "progressNumbers"
+    );
+
+    const progressFill = document.getElementById(
+        "progressFill"
+    );
+
+    if (progressNumbers) {
+        progressNumbers.textContent =
+            `${dailySummary.taken} из ${dailySummary.total}`;
+    }
+
+    if (progressFill) {
+        progressFill.style.width =
+            `${dailySummary.completionPercentage}%`;
+    }
+        todayMedicationList.replaceChildren();
+
+        const today = new Date();
+
+        const events = getMedicationIntakeEventsWithStatus(
+            appData,
+            today
+        );
+
+        if (events.length === 0) {
+            const emptyMessage = document.createElement("div");
+            emptyMessage.className = "placeholder-card";
+            emptyMessage.textContent =
+                "На сегодня приёмов нет.";
+
+            todayMedicationList.append(emptyMessage);
+            return;
+        }
+
+        events.forEach(event => {
+            todayMedicationList.append(
+                createTodayMedicationCard(event)
+            );
+        });
+    }
+
+
 
   
     // Открытие формы добавления препарата
@@ -823,8 +1207,461 @@ adjustmentForm.addEventListener("submit", event => {
         validateInventoryInteger(inventoryThreshold);
     });
 
+  // Обработка создания расписания
+const medicationScheduleForm = document.getElementById(
+    "medicationScheduleForm"
+);
+
+  // Обработка создания расписания
+medicationScheduleFormContent.addEventListener("submit", event => {
+    if (event.target.id !== "medicationScheduleForm") {
+        return;
+    }
+
+    event.preventDefault();
+
+    try {
+        const medicationId = document.getElementById(
+            "scheduleMedicationId"
+        ).value;
+
+        const medication = appData.inventory.find(
+            item => item.id === medicationId
+        );
+
+        if (!medication || medication.archived) {
+            throw new Error("Выбранный препарат недоступен.");
+        }
+
+        const dosage = document.getElementById(
+            "scheduleDosage"
+        ).value.trim();
+
+        const quantityPerIntake = Number(
+            document.getElementById("scheduleQuantity").value
+        );
+
+        const days = Array.from(
+            document.querySelectorAll(
+                'input[name="scheduleDay"]:checked'
+            )
+        ).map(input => Number(input.value));
+
+        const times = Array.from(
+            document.querySelectorAll(".schedule-time-input")
+        ).map(input => ({
+            time: input.value
+        }));
+
+        if (!dosage) {
+            throw new Error("Укажи дозировку.");
+        }
+
+        if (
+            !Number.isFinite(quantityPerIntake) ||
+            quantityPerIntake <= 0
+        ) {
+            throw new Error("Укажи корректное количество на один приём.");
+        }
+
+        if (
+            medication.trackingMode !== "precise" &&
+            !Number.isInteger(quantityPerIntake)
+        ) {
+            throw new Error(
+                "Для выбранного режима учёта количество должно быть целым."
+            );
+        }
+
+        if (days.length === 0) {
+            throw new Error("Выбери хотя бы один день приёма.");
+        }
+
+        if (
+            times.length === 0 ||
+            times.some(item => !item.time)
+        ) {
+            throw new Error("Укажи время каждого приёма.");
+        }
+
+        const timeValues = times.map(item => item.time);
+
+        if (new Set(timeValues).size !== timeValues.length) {
+            throw new Error("Время приёма не должно повторяться.");
+        }
+
+        const schedule = createMedicationSchedule({
+            medicationId,
+            dosage,
+            quantityPerIntake,
+            days,
+            times
+        });
+
+        addMedicationSchedule(appData, schedule);
+        saveNewDataStructure(appData);
+
+        closeMedicationScheduleForm();
+        renderToday();
+
+        alert("Расписание успешно создано.");
+    } catch (error) {
+        alert("Не удалось создать расписание: " + error.message);
+    }
+});
+
+
+function renderScheduleWeek() {
+    const previousContainer =
+        document.getElementById("scheduleWeekDaysPrevious");
+
+    const currentContainer =
+        document.getElementById("scheduleWeekDays");
+
+    const nextContainer =
+        document.getElementById("scheduleWeekDaysNext");
+
+    const weekTitle =
+        document.getElementById("scheduleWeekTitle");
+
+    if (
+        !previousContainer ||
+        !currentContainer ||
+        !nextContainer ||
+        !weekTitle
+    ) return;
+
+    const dayNames = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+
+    function renderWeek(container, weekStart) {
+        container.innerHTML = "";
+
+        for (let i = 0; i < 7; i++) {
+            const date = new Date(weekStart);
+            date.setDate(date.getDate() + i);
+
+            const dayElement = document.createElement("button");
+            dayElement.type = "button";
+            dayElement.className = "schedule-day";
+
+            const dayName = document.createElement("span");
+            dayName.className = "day-name";
+            dayName.textContent = dayNames[i];
+
+            const dayNumber = document.createElement("span");
+            dayNumber.className = "day-number";
+            dayNumber.textContent = date.getDate();
+
+            dayElement.append(dayName, dayNumber);
+
+            if (
+                date.toDateString() ===
+                selectedScheduleDate.toDateString()
+            ) {
+                dayElement.classList.add("active");
+            }
+
+            if (date.toDateString() === new Date().toDateString()) {
+                dayElement.classList.add("today");
+            }
+
+            dayElement.addEventListener("click", () => {
+                selectedScheduleDate = normalizeScheduleDate(date);
+                renderScheduleWeek();
+                renderSchedule();
+            });
+
+            container.appendChild(dayElement);
+        }
+    }
+
+    const previousWeek = new Date(scheduleWeekStart);
+    previousWeek.setDate(previousWeek.getDate() - 7);
+
+    const nextWeek = new Date(scheduleWeekStart);
+    nextWeek.setDate(nextWeek.getDate() + 7);
+
+    renderWeek(previousContainer, previousWeek);
+    renderWeek(currentContainer, scheduleWeekStart);
+    renderWeek(nextContainer, nextWeek);
+
+    const weekEnd = new Date(scheduleWeekStart);
+    weekEnd.setDate(weekEnd.getDate() + 6);
+
+    const monthNames = [
+        "янв", "фев", "мар", "апр",
+        "май", "июн", "июл", "авг",
+        "сен", "окт", "ноя", "дек"
+    ];
+
+    const startMonth = monthNames[scheduleWeekStart.getMonth()];
+    const endMonth = monthNames[weekEnd.getMonth()];
+
+    weekTitle.textContent =
+        startMonth === endMonth
+            ? `${scheduleWeekStart.getDate()} – ${weekEnd.getDate()} ${endMonth}`
+            : `${scheduleWeekStart.getDate()} ${startMonth} – ${weekEnd.getDate()} ${endMonth}`;
+}
+
+
+// Интерактивное перелистывание недель
+const scheduleWeekDaysContainer =
+    document.getElementById("scheduleWeekDays");
+
+
+const scheduleWeekViewport =
+    document.querySelector(".schedule-week-viewport");
+
+const scheduleWeekTrack =
+    document.getElementById("scheduleWeekTrack");
+
+let scheduleTouchStartX = 0;
+let scheduleTouchStartY = 0;
+let scheduleTouchCurrentX = 0;
+
+let scheduleIsDragging = false;
+let scheduleIsHorizontalSwipe = false;
+let scheduleIsAnimating = false;
+
+const scheduleSwipeThreshold = 70;
+
+scheduleWeekViewport.addEventListener("touchstart", event => {
+    if (scheduleIsAnimating) return;
+
+    const touch = event.touches[0];
+
+    scheduleTouchStartX = touch.clientX;
+    scheduleTouchStartY = touch.clientY;
+    scheduleTouchCurrentX = touch.clientX;
+
+    scheduleIsDragging = true;
+    scheduleIsHorizontalSwipe = false;
+
+    scheduleWeekTrack.classList.remove("is-dragging");
+
+    scheduleWeekTrack.style.transform =
+        "translateX(-33.333333%)";
+}, { passive: true });
+
+scheduleWeekViewport.addEventListener("touchmove", event => {
+    if (!scheduleIsDragging || scheduleIsAnimating) return;
+
+    const touch = event.touches[0];
+
+    const deltaX = touch.clientX - scheduleTouchStartX;
+    const deltaY = touch.clientY - scheduleTouchStartY;
+
+    if (!scheduleIsHorizontalSwipe) {
+        if (Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) {
+            return;
+        }
+
+        if (Math.abs(deltaY) > Math.abs(deltaX)) {
+            scheduleIsDragging = false;
+            return;
+        }
+
+        scheduleIsHorizontalSwipe = true;
+
+        scheduleWeekTrack.classList.add("is-dragging");
+    }
+
+    event.preventDefault();
+
+    scheduleTouchCurrentX = touch.clientX;
+
+    scheduleWeekTrack.style.transform =
+        `translateX(calc(-33.333333% + ${deltaX}px))`;
+}, { passive: false });
+
+scheduleWeekViewport.addEventListener("touchend", event => {
+    if (!scheduleIsDragging) return;
+
+    if (event.changedTouches.length > 0) {
+        scheduleTouchCurrentX = event.changedTouches[0].clientX;
+    }
+
+    scheduleIsDragging = false;
+
+    if (!scheduleIsHorizontalSwipe) return;
+
+    scheduleIsHorizontalSwipe = false;
+
+    const deltaX = scheduleTouchCurrentX - scheduleTouchStartX;
+
+    scheduleWeekTrack.classList.remove("is-dragging");
+
+    if (Math.abs(deltaX) < scheduleSwipeThreshold) {
+        scheduleWeekTrack.style.transform =
+            "translateX(-33.333333%)";
+        return;
+    }
+
+    const direction = deltaX < 0 ? 1 : -1;
+
+    scheduleIsAnimating = true;
+
+    scheduleWeekTrack.style.transform =
+        direction > 0
+            ? "translateX(-66.666667%)"
+            : "translateX(0%)";
+
+    const finishSwipe = event => {
+        if (event.propertyName !== "transform") return;
+
+        scheduleWeekTrack.removeEventListener(
+            "transitionend",
+            finishSwipe
+        );
+
+        scheduleWeekStart.setDate(
+            scheduleWeekStart.getDate() + direction * 7
+        );
+
+        selectedScheduleDate.setDate(
+            selectedScheduleDate.getDate() + direction * 7
+        );
+
+        renderScheduleWeek();
+        renderSchedule();
+
+        scheduleWeekTrack.style.transition = "none";
+
+        scheduleWeekTrack.style.transform =
+            "translateX(-33.333333%)";
+
+        void scheduleWeekTrack.offsetWidth;
+
+        scheduleWeekTrack.style.transition = "";
+
+        scheduleIsAnimating = false;
+    };
+
+    scheduleWeekTrack.addEventListener(
+        "transitionend",
+        finishSwipe
+    );
+}, { passive: true });
+
+scheduleWeekViewport.addEventListener("touchcancel", () => {
+    if (!scheduleIsDragging) return;
+
+    scheduleIsDragging = false;
+    scheduleIsHorizontalSwipe = false;
+
+    scheduleWeekTrack.classList.remove("is-dragging");
+
+    scheduleWeekTrack.style.transform =
+        "translateX(-33.333333%)";
+}, { passive: true });
+
+
+  // Отображение активных расписаний
+function renderSchedule() {
+    scheduleMedicationList.replaceChildren();
+
+    // Обновляем недельный календарь
+    renderScheduleWeek();
+
+    // Определяем день недели выбранной даты
+    const selectedWeekday = getWeekdayNumber(selectedScheduleDate);
+
+    const schedules = appData.schedules.filter(
+        schedule =>
+            schedule.active &&
+            schedule.days.includes(selectedWeekday)
+    );
+
+    const activeSchedules = schedules.filter(schedule => {
+        const medication = appData.inventory.find(
+            item => item.id === schedule.medicationId
+        );
+
+        return medication && !medication.archived;
+    });
+
+    if (activeSchedules.length === 0) {
+        const emptyMessage = document.createElement("div");
+        emptyMessage.className = "placeholder-card";
+        emptyMessage.textContent = "На выбранный день приёмов нет.";
+
+        scheduleMedicationList.append(emptyMessage);
+        return;
+    }
+
+    activeSchedules.forEach(schedule => {
+        const medication = appData.inventory.find(
+            item => item.id === schedule.medicationId
+        );
+
+        const card = document.createElement("div");
+        card.className = "schedule-medication-card";
+
+        const info = document.createElement("div");
+        info.className = "schedule-medication-info";
+
+        const name = document.createElement("h3");
+        name.className = "schedule-medication-name";
+        name.textContent = medication.name;
+
+        const dosage = document.createElement("div");
+        dosage.className = "schedule-medication-dosage";
+        dosage.textContent =
+            `${schedule.dosage} · ${schedule.quantityPerIntake} ${medication.unit}`;
+
+        const times = document.createElement("div");
+        times.className = "schedule-medication-time";
+        times.textContent = schedule.times
+            .map(item => item.time)
+            .sort()
+            .join(" · ");
+
+        info.append(name, dosage, times);
+        card.append(info);
+
+        scheduleMedicationList.append(card);
+    });
+}
+
+  // Переключение вкладок новой версии интерфейса
+window.switchPage = function(pageId, navElement) {
+    document.querySelectorAll(".page").forEach(page => {
+        page.classList.remove("active");
+    });
+
+    const targetPage = document.getElementById(pageId);
+
+    if (!targetPage) {
+        return;
+    }
+
+    targetPage.classList.add("active");
+
+    document.querySelectorAll(".nav-item").forEach(item => {
+        item.classList.remove("active");
+    });
+
+    if (navElement) {
+        navElement.classList.add("active");
+    }
+
+    if (pageId === "todayPage") {
+        renderToday();
+    }
+
+    if (pageId === "schedulePage") {
+        renderSchedule();
+    }
+
+    if (pageId === "stockPage") {
+        renderInventory();
+    }
+};
+
     // Первоначальная отрисовка
     renderInventory();
+    renderToday();
+    renderSchedule();
 
     console.log("Medication Tracker UI загружен");
     console.log("Данные приложения:", appData);

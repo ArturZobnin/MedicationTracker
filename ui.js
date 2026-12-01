@@ -96,8 +96,16 @@ adjustmentButton.addEventListener("click", () => {
     openAdjustmentForm(medication.id);
 });
 
-actions.append(replenishButton, adjustmentButton);
+const editButton = document.createElement("button");
+editButton.type = "button";
+editButton.textContent = "Редактировать";
 
+editButton.addEventListener("click", () => {
+    openEditInventoryMedicationForm(medication.id);
+});
+
+actions.append(replenishButton, adjustmentButton, editButton);
+      
     card.append(header, details, stock, actions);
 
     return card;
@@ -231,8 +239,40 @@ actions.append(replenishButton, adjustmentButton);
     document.getElementById("adjustmentModal").classList.add("active");
   }
 
+  function openEditInventoryMedicationForm(medicationId) {
+    const medication = appData.inventory.find(
+        item => item.id === medicationId
+    );
+
+    if (!medication) {
+        alert("Препарат не найден.");
+        return;
+    }
+
+    const form = document.getElementById("editInventoryMedicationForm");
+    form.reset();
+
+    document.getElementById("editInventoryMedicationId").value = medication.id;
+    document.getElementById("editInventoryMedicationName").value = medication.name;
+    document.getElementById("editInventoryWarningThreshold").value = medication.warningThreshold;
+
+    const thresholdInput = document.getElementById("editInventoryWarningThreshold");
+
+    thresholdInput.step = medication.trackingMode === "precise"
+        ? "any"
+        : "1";
+
+    document.getElementById("editInventoryMedicationModal").classList.add("active");
+  }
+
   function closeAdjustmentForm() {
     document.getElementById("adjustmentModal").classList.remove("active");
+  }
+
+  function closeEditInventoryMedicationForm() {
+    document
+        .getElementById("editInventoryMedicationModal")
+        .classList.remove("active");
   }
 
   function closeReplenishmentForm() {
@@ -251,6 +291,8 @@ actions.append(replenishButton, adjustmentButton);
   window.closeReplenishmentForm = closeReplenishmentForm;
 
   window.closeAdjustmentForm = closeAdjustmentForm;
+
+  window.closeEditInventoryMedicationForm = closeEditInventoryMedicationForm;
 
     // Обработка добавления нового препарата
     const inventoryMedicationForm = document.getElementById(
@@ -358,6 +400,62 @@ replenishmentForm.addEventListener("submit", event => {
         alert(
             "Не удалось пополнить остаток: " + error.message
         );
+    }
+});
+
+  const editInventoryMedicationForm = document.getElementById("editInventoryMedicationForm");
+
+editInventoryMedicationForm.addEventListener("submit", event => {
+    event.preventDefault();
+
+    try {
+        const medicationId = document.getElementById("editInventoryMedicationId").value;
+        const name = document.getElementById("editInventoryMedicationName").value.trim();
+        const warningThreshold = Number(
+            document.getElementById("editInventoryWarningThreshold").value
+        );
+
+        if (!name) {
+            alert("Укажи название препарата.");
+            return;
+        }
+
+        if (!Number.isFinite(warningThreshold) || warningThreshold < 0) {
+            alert("Укажи корректный порог предупреждения.");
+            return;
+        }
+
+        const medication = appData.inventory.find(
+            item => item.id === medicationId
+        );
+
+        if (!medication) {
+            alert("Препарат не найден.");
+            return;
+        }
+
+        if (
+            medication.trackingMode !== "precise" &&
+            !Number.isInteger(warningThreshold)
+        ) {
+            alert("Для этого режима учёта порог должен быть целым числом.");
+            return;
+        }
+
+        updateInventoryMedication(appData, medicationId, {
+            name,
+            warningThreshold
+        });
+
+        saveNewDataStructure(appData);
+
+        closeEditInventoryMedicationForm();
+        renderInventory();
+        editInventoryMedicationForm.reset();
+
+        alert("Данные препарата успешно обновлены.");
+    } catch (error) {
+        alert("Не удалось обновить препарат: " + error.message);
     }
 });
 

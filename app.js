@@ -51,6 +51,3149 @@ const defaultMedications = [
     }
 ];
 
+// ================================
+// Резервное копирование данных
+// ================================
+
+function createDataBackup() {
+
+    const backup = {
+        createdAt: new Date().toISOString(),
+
+        medicationsList: localStorage.getItem(
+            "medicationsList"
+        ),
+
+        medicationHistory: localStorage.getItem(
+            "medicationHistory"
+        )
+    };
+
+    localStorage.setItem(
+        "medicationBackup",
+        JSON.stringify(backup)
+    );
+
+}
+
+// ================================
+// Версия структуры данных
+// ================================
+
+const DATA_VERSION = 2;
+
+function getDataVersion() {
+    return Number(
+        localStorage.getItem("medicationDataVersion") || 1
+    );
+}
+
+
+
+// ================================
+// Новая модель данных
+// ================================
+
+function createNewDataStructure() {
+
+    return {
+        version: DATA_VERSION,
+
+        inventory: [],
+
+        schedules: [],
+
+        medicationHistory: {},
+
+        inventoryHistory: []
+    };
+
+}
+
+function validateNewDataStructure(data) {
+
+    if (
+        !data ||
+        typeof data !== "object" ||
+        Array.isArray(data) ||
+        data.version !== DATA_VERSION
+    ) {
+        throw new Error("Некорректная версия или структура данных.");
+    }
+
+    if (
+        !Array.isArray(data.inventory) ||
+        !Array.isArray(data.schedules) ||
+        !data.medicationHistory ||
+        typeof data.medicationHistory !== "object" ||
+        Array.isArray(data.medicationHistory) ||
+        !Array.isArray(data.inventoryHistory)
+    ) {
+        throw new Error("Некорректная структура разделов данных.");
+    }
+
+    const isObject = value =>
+        value !== null &&
+        typeof value === "object" &&
+        !Array.isArray(value);
+
+    // Проверка склада
+
+    const medicationIds = new Set();
+
+    for (const medication of data.inventory) {
+
+        if (
+            !isObject(medication) ||
+            typeof medication.id !== "string" ||
+            !medication.id.trim() ||
+            typeof medication.name !== "string" ||
+            !medication.name.trim() ||
+            typeof medication.form !== "string" ||
+            !medication.form.trim() ||
+            !["precise", "unit", "usage"].includes(
+                medication.trackingMode
+            ) ||
+            typeof medication.quantity !== "number" ||
+            !Number.isFinite(medication.quantity) ||
+            medication.quantity < 0 ||
+            typeof medication.unit !== "string" ||
+            !medication.unit.trim() ||
+            typeof medication.warningThreshold !== "number" ||
+            !Number.isFinite(medication.warningThreshold) ||
+            medication.warningThreshold < 0
+        ) {
+            throw new Error("Обнаружена некорректная запись склада.");
+        }
+
+        if (medicationIds.has(medication.id)) {
+            throw new Error("Обнаружен повторяющийся ID лекарства.");
+        }
+
+        medicationIds.add(medication.id);
+
+        if (
+            medication.trackingMode !== "precise" &&
+            (
+                !Number.isInteger(medication.quantity) ||
+                !Number.isInteger(medication.warningThreshold)
+            )
+        ) {
+            throw new Error("Некорректное количество лекарства.");
+        }
+    }
+
+    // Проверка расписаний
+
+    const scheduleIds = new Set();
+
+    for (const schedule of data.schedules) {
+
+        if (
+            !isObject(schedule) ||
+            typeof schedule.id !== "string" ||
+            !schedule.id.trim() ||
+            typeof schedule.medicationId !== "string" ||
+            !medicationIds.has(schedule.medicationId) ||
+            typeof schedule.dosage !== "string" ||
+            !schedule.dosage.trim() ||
+            typeof schedule.quantityPerIntake !== "number" ||
+            !Number.isFinite(schedule.quantityPerIntake) ||
+            schedule.quantityPerIntake <= 0 ||
+            !Array.isArray(schedule.times) ||
+            schedule.times.length === 0 ||
+            !Array.isArray(schedule.days) ||
+            schedule.days.length === 0 ||
+            typeof schedule.active !== "boolean"
+        ) {
+            throw new Error("Обнаружена некорректная запись расписания.");
+        }
+
+        if (scheduleIds.has(schedule.id)) {
+            throw new Error("Обнаружен повторяющийся ID расписания.");
+        }
+
+        scheduleIds.add(schedule.id);
+
+        const timeIds = new Set();
+        const timeValues = new Set();
+
+        for (const timeEntry of schedule.times) {
+
+            if (
+                !isObject(timeEntry) ||
+                typeof timeEntry.id !== "string" ||
+                !timeEntry.id.trim() ||
+                typeof timeEntry.time !== "string" ||
+                !/^([01]\d|2[0-3]):[0-5]\d$/.test(timeEntry.time) ||
+                timeIds.has(timeEntry.id) ||
+                timeValues.has(timeEntry.time)
+            ) {
+                throw new Error("Обнаружено некорректное время приёма.");
+            }
+
+            timeIds.add(timeEntry.id);
+            timeValues.add(timeEntry.time);
+        }
+
+        if (
+            schedule.days.some(
+                day => !Number.isInteger(day) || day < 1 || day > 7
+            ) ||
+            new Set(schedule.days).size !== schedule.days.length
+        ) {
+            throw new Error("Обнаружены некорректные дни расписания.");
+        }
+
+       const medication = data.inventory.find(
+    item => item.id === schedule.medicationId
+);
+
+if (
+    medication.archived === true &&
+    schedule.active === true
+) {
+    throw new Error(
+        "Архивированное лекарство не может иметь активное расписание."
+    );
+}
+
+if (
+    medication.trackingMode !== "precise" &&
+    !Number.isInteger(schedule.quantityPerIntake)
+) {
+    throw new Error("Некорректное количество лекарства в расписании.");
+}
+    }
+
+    // Проверка истории приёмов
+
+    const historyRecordIds = new Set();
+    const historyEventIds = new Set();
+
+    for (const [dateKey, records] of Object.entries(data.medicationHistory)) {
+
+        const dateParts = dateKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+        if (!dateParts || !Array.isArray(records)) {
+            throw new Error("Некорректный раздел истории приёмов.");
+        }
+
+        const year = Number(dateParts[1]);
+        const month = Number(dateParts[2]);
+        const day = Number(dateParts[3]);
+
+        const parsedDate = new Date(year, month - 1, day);
+
+        if (
+            parsedDate.getFullYear() !== year ||
+            parsedDate.getMonth() !== month - 1 ||
+            parsedDate.getDate() !== day
+        ) {
+            throw new Error("Некорректная дата истории приёмов.");
+        }
+
+        for (const record of records) {
+
+            if (
+                !isObject(record) ||
+                typeof record.id !== "string" ||
+                !record.id.trim() ||
+                typeof record.eventId !== "string" ||
+                !record.eventId.trim() ||
+                typeof record.scheduleId !== "string" ||
+                !record.scheduleId.trim() ||
+                typeof record.timeId !== "string" ||
+                !record.timeId.trim() ||
+                typeof record.medicationId !== "string" ||
+                !record.medicationId.trim() ||
+                record.scheduledDate !== dateKey ||
+                typeof record.scheduledTime !== "string" ||
+                !/^([01]\d|2[0-3]):[0-5]\d$/.test(record.scheduledTime) ||
+                typeof record.takenAt !== "string" ||
+                Number.isNaN(Date.parse(record.takenAt)) ||
+                !["taken", "undone"].includes(record.status) ||
+                !isObject(record.medicationSnapshot)
+            ) {
+                throw new Error("Обнаружена некорректная запись истории.");
+            }
+
+            if (
+                historyRecordIds.has(record.id) ||
+                historyEventIds.has(record.eventId)
+            ) {
+                throw new Error("Обнаружен повторяющийся ID записи истории.");
+            }
+
+            historyRecordIds.add(record.id);
+            historyEventIds.add(record.eventId);
+
+            const snapshot = record.medicationSnapshot;
+
+            if (
+                typeof snapshot.name !== "string" ||
+                !snapshot.name.trim() ||
+                typeof snapshot.form !== "string" ||
+                !snapshot.form.trim() ||
+                typeof snapshot.dosage !== "string" ||
+                !snapshot.dosage.trim() ||
+                typeof snapshot.quantity !== "number" ||
+                !Number.isFinite(snapshot.quantity) ||
+                snapshot.quantity <= 0 ||
+                typeof snapshot.unit !== "string" ||
+                !snapshot.unit.trim() ||
+                !["precise", "unit", "usage"].includes(snapshot.trackingMode)
+            ) {
+                throw new Error("Некорректный снимок лекарства в истории.");
+            }
+
+            if (
+                snapshot.trackingMode !== "precise" &&
+                !Number.isInteger(snapshot.quantity)
+            ) {
+                throw new Error("Некорректное количество в снимке лекарства.");
+            }
+
+            if (record.status === "undone") {
+
+                if (
+                    typeof record.undoneAt !== "string" ||
+                    Number.isNaN(Date.parse(record.undoneAt)) ||
+                    typeof record.undoOperationId !== "string" ||
+                    !record.undoOperationId.trim()
+                ) {
+                    throw new Error("Некорректные данные отмены приёма.");
+                }
+            }
+        }
+    }
+
+        // Проверка журнала складских операций
+
+    const operationIds = new Set();
+    const operationsById = new Map();
+
+    const recordsById = new Map();
+    const recordsByEventId = new Map();
+
+    const allowedOperationTypes = [
+        "initial",
+        "replenishment",
+        "manual_adjustment",
+        "usage",
+        "intake",
+        "intake_undo"
+    ];
+
+    // Индексируем записи истории
+
+    for (const records of Object.values(data.medicationHistory)) {
+
+        for (const record of records) {
+            recordsById.set(record.id, record);
+            recordsByEventId.set(record.eventId, record);
+        }
+    }
+
+    // Проверяем структуру и уникальность операций
+
+    for (const operation of data.inventoryHistory) {
+
+        if (
+            !isObject(operation) ||
+            typeof operation.id !== "string" ||
+            !operation.id.trim() ||
+            typeof operation.medicationId !== "string" ||
+            !medicationIds.has(operation.medicationId) ||
+            !allowedOperationTypes.includes(operation.type) ||
+            typeof operation.quantity !== "number" ||
+            !Number.isFinite(operation.quantity) ||
+            operation.quantity <= 0
+        ) {
+            throw new Error(
+                "Обнаружена некорректная складская операция."
+            );
+        }
+
+        if (operationIds.has(operation.id)) {
+            throw new Error(
+                "Обнаружен повторяющийся ID складской операции."
+            );
+        }
+
+        operationIds.add(operation.id);
+        operationsById.set(operation.id, operation);
+
+        const medication = data.inventory.find(
+            item => item.id === operation.medicationId
+        );
+
+        if (
+            medication.trackingMode !== "precise" &&
+            !Number.isInteger(operation.quantity)
+        ) {
+            throw new Error(
+                "Некорректное количество в складской операции."
+            );
+        }
+
+        if (operation.type === "manual_adjustment") {
+
+            if (
+                !["increase", "decrease"].includes(
+                    operation.direction
+                )
+            ) {
+                throw new Error(
+                    "Некорректное направление ручной корректировки."
+                );
+            }
+
+        } else if (operation.direction !== null) {
+
+            throw new Error(
+                "Неожиданное направление складской операции."
+            );
+        }
+
+        if (operation.type === "intake") {
+
+            if (
+                typeof operation.intakeEventId !== "string" ||
+                !operation.intakeEventId.trim() ||
+                typeof operation.intakeRecordId !== "string" ||
+                !operation.intakeRecordId.trim()
+            ) {
+                throw new Error(
+                    "У операции приёма отсутствует связь с историей."
+                );
+            }
+
+                } else if (
+            operation.intakeEventId !== null ||
+            operation.intakeRecordId !== null
+        ) {
+
+            throw new Error(
+                "У складской операции обнаружена лишняя связь с приёмом."
+            );
+        }
+
+        if (operation.type === "intake_undo") {
+
+            if (
+                typeof operation.relatedOperationId !== "string" ||
+                !operation.relatedOperationId.trim()
+            ) {
+                throw new Error(
+                    "У операции отмены отсутствует исходная операция."
+                );
+            }
+
+        } else if (operation.relatedOperationId !== null) {
+
+            throw new Error(
+                "У складской операции обнаружена лишняя связь с отменой."
+            );
+        }
+    }
+
+    // Проверяем связи операций приёма с историей
+
+    for (const operation of data.inventoryHistory) {
+
+        if (operation.type === "intake") {
+
+            const record = recordsById.get(
+                operation.intakeRecordId
+            );
+
+            if (
+                !record ||
+                record.eventId !== operation.intakeEventId ||
+                record.medicationId !== operation.medicationId
+            ) {
+                throw new Error(
+                    "Операция приёма не связана с соответствующей записью истории."
+                );
+            }
+        }
+
+        if (operation.type === "intake_undo") {
+
+            const originalOperation = operationsById.get(
+                operation.relatedOperationId
+            );
+
+            if (
+                !originalOperation ||
+                originalOperation.type !== "intake" ||
+                originalOperation.medicationId !== operation.medicationId ||
+                originalOperation.quantity !== operation.quantity
+            ) {
+                throw new Error(
+                    "Операция отмены не связана с исходным приёмом."
+                );
+            }
+
+            const record = recordsById.get(
+                originalOperation.intakeRecordId
+            );
+
+            if (
+                !record ||
+                record.status !== "undone" ||
+                record.undoOperationId !== operation.id
+            ) {
+                throw new Error(
+                    "Операция отмены не согласована с историей приёмов."
+                );
+            }
+        }
+    }
+
+    // Проверяем обратные связи истории с журналом операций
+
+    for (const record of recordsById.values()) {
+
+        const intakeOperation = data.inventoryHistory.find(
+            operation =>
+                operation.type === "intake" &&
+                operation.intakeRecordId === record.id
+        );
+
+        if (!intakeOperation) {
+            throw new Error(
+                "Запись истории не имеет соответствующей операции приёма."
+            );
+        }
+
+        if (
+            intakeOperation.intakeEventId !== record.eventId ||
+            intakeOperation.medicationId !== record.medicationId
+        ) {
+            throw new Error(
+                "Запись истории не согласована с операцией приёма."
+            );
+        }
+
+        const undoOperations = data.inventoryHistory.filter(
+            operation =>
+                operation.type === "intake_undo" &&
+                operation.relatedOperationId === intakeOperation.id
+        );
+
+        if (record.status === "taken" && undoOperations.length !== 0) {
+            throw new Error(
+                "Для активного приёма обнаружена операция отмены."
+            );
+        }
+
+        if (record.status === "undone") {
+
+            if (
+                undoOperations.length !== 1 ||
+                record.undoOperationId !== undoOperations[0].id
+            ) {
+                throw new Error(
+                    "Отменённая запись не имеет корректной операции восстановления."
+                );
+            }
+        }
+    }
+    return true;
+}
+
+// ================================
+// Хранилище новой версии данных
+// ================================
+
+const NEW_DATA_STORAGE_KEY = "medicationAppDataV2";
+
+function loadNewDataStructure() {
+
+    const savedData = localStorage.getItem(
+        NEW_DATA_STORAGE_KEY
+    );
+
+    if (!savedData) {
+        return createNewDataStructure();
+    }
+
+    let data;
+
+    try {
+        data = JSON.parse(savedData);
+    } catch {
+        throw new Error(
+            "Не удалось прочитать данные новой версии."
+        );
+    }
+
+    try {
+        validateNewDataStructure(data);
+    } catch (error) {
+        throw new Error(
+            `Структура данных новой версии повреждена: ${error.message}`
+        );
+    }
+
+    return data;
+}
+
+function saveNewDataStructure(data) {
+
+    // Проверяем всю структуру, включая вложенные записи
+    validateNewDataStructure(data);
+
+    // Сохраняем только после успешной проверки
+    localStorage.setItem(
+        NEW_DATA_STORAGE_KEY,
+        JSON.stringify(data)
+    );
+
+}
+
+// ================================
+// Генерация идентификаторов
+// ================================
+
+function generateId(prefix = "id") {
+
+    if (
+        typeof crypto !== "undefined" &&
+        typeof crypto.randomUUID === "function"
+    ) {
+        return `${prefix}_${crypto.randomUUID()}`;
+    }
+
+    return `${prefix}_${Date.now()}_${Math.random()
+        .toString(36)
+        .slice(2, 10)}`;
+
+}
+
+
+// ================================
+// Создание складского лекарства
+// ================================
+
+function createInventoryMedication(options) {
+    if (
+        !options ||
+        typeof options !== "object" ||
+        Array.isArray(options)
+    ) {
+        throw new Error("Некорректные данные лекарства.");
+    }
+
+    const {
+        name,
+        form,
+        trackingMode,
+        quantity,
+        unit,
+        warningThreshold = 0
+    } = options;
+
+    if (
+        typeof name !== "string" ||
+        !name.trim()
+    ) {
+        throw new Error("Укажите название лекарства.");
+    }
+
+    if (
+        typeof form !== "string" ||
+        !form.trim()
+    ) {
+        throw new Error("Укажите форму лекарства.");
+    }
+
+    const allowedModes = [
+        "precise",
+        "unit",
+        "usage"
+    ];
+
+    if (!allowedModes.includes(trackingMode)) {
+        throw new Error("Неизвестный режим складского учёта.");
+    }
+
+    if (
+        !Number.isFinite(quantity) ||
+        quantity < 0
+    ) {
+        throw new Error("Некорректное количество лекарства.");
+    }
+
+    if (
+        trackingMode !== "precise" &&
+        !Number.isInteger(quantity)
+    ) {
+        throw new Error(
+            "Количество упаковок и отдельных единиц должно быть целым."
+        );
+    }
+
+    if (
+        !Number.isFinite(warningThreshold) ||
+        warningThreshold < 0
+    ) {
+        throw new Error("Некорректный порог предупреждения.");
+    }
+
+    if (
+        trackingMode !== "precise" &&
+        !Number.isInteger(warningThreshold)
+    ) {
+        throw new Error(
+            "Порог предупреждения должен быть целым числом."
+        );
+    }
+
+    if (
+        typeof unit !== "string" ||
+        !unit.trim()
+    ) {
+        throw new Error("Укажите единицу учёта.");
+    }
+
+    const now = new Date().toISOString();
+
+    return {
+        id: generateId("medication"),
+        name: name.trim(),
+        form: form.trim(),
+        trackingMode,
+        quantity: 0,
+        unit: unit.trim(),
+        warningThreshold,
+        createdAt: now,
+        updatedAt: now
+    };
+}
+
+
+// ================================
+// Создание назначения расписания
+// ================================
+
+function createMedicationSchedule(options) {
+    if (
+        !options ||
+        typeof options !== "object" ||
+        Array.isArray(options)
+    ) {
+        throw new Error("Некорректные данные расписания.");
+    }
+
+    const {
+        medicationId,
+        dosage,
+        quantityPerIntake,
+        times,
+        days
+    } = options;
+
+    if (
+        typeof medicationId !== "string" ||
+        !medicationId.trim()
+    ) {
+        throw new Error("Не указано складское лекарство.");
+    }
+
+    if (
+        typeof dosage !== "string" ||
+        !dosage.trim()
+    ) {
+        throw new Error("Укажите дозировку.");
+    }
+
+    if (
+        !Number.isFinite(quantityPerIntake) ||
+        quantityPerIntake <= 0
+    ) {
+        throw new Error("Некорректное количество на приём.");
+    }
+
+    if (!Array.isArray(times) || times.length === 0) {
+        throw new Error("Добавьте хотя бы одно время приёма.");
+    }
+
+    if (!Array.isArray(days) || days.length === 0) {
+        throw new Error("Выберите хотя бы один день недели.");
+    }
+
+    const normalizedTimes = times.map(item => {
+        if (
+            !item ||
+            typeof item.time !== "string" ||
+            !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.time)
+        ) {
+            throw new Error("Некорректное время приёма.");
+        }
+
+        return {
+            id: generateId("time"),
+            time: item.time
+        };
+    });
+
+    const uniqueTimes = new Set(
+        normalizedTimes.map(item => item.time)
+    );
+
+    if (uniqueTimes.size !== normalizedTimes.length) {
+        throw new Error("Время приёма не должно повторяться.");
+    }
+
+    const normalizedDays = [...new Set(days)];
+
+    if (
+        normalizedDays.some(
+            day => !Number.isInteger(day) || day < 1 || day > 7
+        )
+    ) {
+        throw new Error("Некорректные дни недели.");
+    }
+
+    const now = new Date().toISOString();
+
+    return {
+        id: generateId("schedule"),
+        medicationId: medicationId.trim(),
+        dosage: dosage.trim(),
+        quantityPerIntake,
+        times: normalizedTimes,
+        days: normalizedDays.sort((a, b) => a - b),
+        createdAt: now,
+        updatedAt: now,
+        active: true
+    };
+}
+
+
+// ================================
+// Добавление лекарства в склад
+// ================================
+
+function addInventoryMedication(data, medication) {
+
+    if (!data || !Array.isArray(data.inventory)) {
+        throw new Error("Некорректная структура склада.");
+    }
+
+    if (!medication || !medication.id) {
+        throw new Error("Некорректная запись лекарства.");
+    }
+
+    const alreadyExists = data.inventory.some(
+        item => item.id === medication.id
+    );
+
+    if (alreadyExists) {
+        throw new Error(
+            "Лекарство с таким идентификатором уже существует."
+        );
+    }
+
+    data.inventory.push(medication);
+
+    return medication;
+
+}
+
+
+// ================================
+// Добавление лекарства с начальным остатком
+// ================================
+
+function addInventoryMedicationWithInitialStock(
+    data,
+    options
+) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory) ||
+        !Array.isArray(data.inventoryHistory)
+    ) {
+        throw new Error(
+            "Некорректная структура складских данных."
+        );
+    }
+
+    if (
+        !options ||
+        typeof options !== "object" ||
+        Array.isArray(options)
+    ) {
+        throw new Error(
+            "Некорректные данные лекарства."
+        );
+    }
+
+    const initialQuantity = options.quantity;
+
+    if (
+        !Number.isFinite(initialQuantity) ||
+        initialQuantity < 0
+    ) {
+        throw new Error(
+            "Некорректный начальный остаток."
+        );
+    }
+
+    if (
+        options.trackingMode !== "precise" &&
+        !Number.isInteger(initialQuantity)
+    ) {
+        throw new Error(
+            "Начальный остаток должен быть целым числом."
+        );
+    }
+
+    const medication = createInventoryMedication({
+        ...options,
+        quantity: 0
+    });
+
+    addInventoryMedication(data, medication);
+
+    if (initialQuantity > 0) {
+        const operation = createInventoryOperation({
+            medicationId: medication.id,
+            type: "initial",
+            quantity: initialQuantity,
+            reason: "Начальный остаток"
+        });
+
+        try {
+            applyInventoryOperation(data, operation);
+        } catch (error) {
+            data.inventory = data.inventory.filter(
+                item => item.id !== medication.id
+            );
+
+            throw error;
+        }
+    }
+
+    return medication;
+}
+
+// ================================
+// Добавление назначения в расписание
+// ================================
+
+function addMedicationSchedule(data, schedule) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory) ||
+        !Array.isArray(data.schedules)
+    ) {
+        throw new Error(
+            "Некорректная структура данных расписания."
+        );
+    }
+
+    if (
+        !schedule ||
+        typeof schedule !== "object" ||
+        Array.isArray(schedule)
+    ) {
+        throw new Error("Некорректное расписание.");
+    }
+
+    if (
+        typeof schedule.id !== "string" ||
+        !schedule.id.trim()
+    ) {
+        throw new Error("Не указан ID расписания.");
+    }
+
+    if (
+        data.schedules.some(item => item.id === schedule.id)
+    ) {
+        throw new Error(
+            "Расписание с таким ID уже существует."
+        );
+    }
+
+    if (
+        typeof schedule.medicationId !== "string" ||
+        !schedule.medicationId.trim()
+    ) {
+        throw new Error("Не указано складское лекарство.");
+    }
+
+    if (
+        typeof schedule.dosage !== "string" ||
+        !schedule.dosage.trim()
+    ) {
+        throw new Error("Не указана дозировка.");
+    }
+
+    if (typeof schedule.active !== "boolean") {
+        throw new Error("Некорректный статус расписания.");
+    }
+
+    if (
+        !Array.isArray(schedule.times) ||
+        schedule.times.length === 0
+    ) {
+        throw new Error("Добавьте время приёма.");
+    }
+
+    if (
+        !Array.isArray(schedule.days) ||
+        schedule.days.length === 0
+    ) {
+        throw new Error("Выберите дни недели.");
+    }
+
+    const timeIds = new Set();
+    const timeValues = new Set();
+
+    for (const item of schedule.times) {
+        if (
+            !item ||
+            typeof item !== "object" ||
+            typeof item.id !== "string" ||
+            !item.id.trim() ||
+            typeof item.time !== "string" ||
+            !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.time)
+        ) {
+            throw new Error("Обнаружено некорректное время приёма.");
+        }
+
+        if (timeIds.has(item.id)) {
+            throw new Error("ID времени приёма повторяется.");
+        }
+
+        if (timeValues.has(item.time)) {
+            throw new Error("Время приёма не должно повторяться.");
+        }
+
+        timeIds.add(item.id);
+        timeValues.add(item.time);
+    }
+
+    const uniqueDays = new Set(schedule.days);
+
+    if (
+        uniqueDays.size !== schedule.days.length ||
+        schedule.days.some(
+            day => !Number.isInteger(day) || day < 1 || day > 7
+        )
+    ) {
+        throw new Error("Некорректные дни недели.");
+    }
+
+    const medications = data.inventory.filter(
+        item => item && item.id === schedule.medicationId
+    );
+
+    if (medications.length === 0) {
+        throw new Error(
+            "Связанное лекарство отсутствует на складе."
+        );
+    }
+
+    if (medications.length > 1) {
+        throw new Error(
+            "Обнаружены дубликаты лекарства на складе."
+        );
+    }
+
+    const medication = medications[0];
+
+  if (medication.archived === true) {
+    throw new Error(
+        "Нельзя добавить архивированное лекарство в расписание. Сначала восстановите его из архива."
+    );
+  }
+
+    if (
+        !["precise", "unit", "usage"].includes(
+            medication.trackingMode
+        )
+    ) {
+        throw new Error(
+            "Некорректный режим складского учёта."
+        );
+    }
+
+    if (
+        !Number.isFinite(schedule.quantityPerIntake) ||
+        schedule.quantityPerIntake <= 0
+    ) {
+        throw new Error(
+            "Некорректное количество на приём."
+        );
+    }
+
+    if (
+        medication.trackingMode !== "precise" &&
+        !Number.isInteger(schedule.quantityPerIntake)
+    ) {
+        throw new Error(
+            "Для этого режима количество на приём должно быть целым."
+        );
+    }
+
+    data.schedules.push(schedule);
+
+    return schedule;
+}
+
+// ================================
+// Изменение статуса расписания
+// ================================
+
+function setMedicationScheduleActive(
+    data,
+    scheduleId,
+    active
+) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory) ||
+        !Array.isArray(data.schedules)
+    ) {
+        throw new Error(
+            "Некорректная структура данных расписания."
+        );
+    }
+
+    if (
+        typeof scheduleId !== "string" ||
+        !scheduleId.trim()
+    ) {
+        throw new Error("Не указан ID расписания.");
+    }
+
+    if (typeof active !== "boolean") {
+        throw new Error("Некорректный статус расписания.");
+    }
+
+    const schedules = data.schedules.filter(
+        schedule =>
+            schedule &&
+            schedule.id === scheduleId
+    );
+
+    if (schedules.length === 0) {
+        throw new Error("Расписание не найдено.");
+    }
+
+    if (schedules.length > 1) {
+        throw new Error(
+            "Обнаружены дубликаты расписания."
+        );
+    }
+
+    const schedule = schedules[0];
+
+    const medications = data.inventory.filter(
+        medication =>
+            medication &&
+            medication.id === schedule.medicationId
+    );
+
+    if (medications.length !== 1) {
+        throw new Error(
+            "Не удалось однозначно определить лекарство на складе."
+        );
+    }
+
+    const medication = medications[0];
+
+    if (
+        active === true &&
+        medication.archived === true
+    ) {
+        throw new Error(
+            "Нельзя активировать расписание архивированного лекарства. Сначала восстановите лекарство из архива."
+        );
+    }
+
+    schedule.active = active;
+    schedule.updatedAt = new Date().toISOString();
+
+    return schedule;
+}
+
+// ================================
+// Получение номера дня недели
+// ================================
+
+function getWeekdayNumber(date) {
+    if (
+        !(date instanceof Date) ||
+        Number.isNaN(date.getTime())
+    ) {
+        throw new Error("Некорректная дата.");
+    }
+
+    const day = date.getDay();
+
+    return day === 0 ? 7 : day;
+}
+
+// ================================
+// Получение событий приёма на дату
+// ================================
+
+function getScheduledIntakeEvents(data, date) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory) ||
+        !Array.isArray(data.schedules)
+    ) {
+        throw new Error(
+            "Некорректная структура данных расписания."
+        );
+    }
+
+    if (
+        !(date instanceof Date) ||
+        Number.isNaN(date.getTime())
+    ) {
+        throw new Error("Некорректная дата.");
+    }
+
+    const weekday = getWeekdayNumber(date);
+
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    const dateKey = `${year}-${month}-${day}`;
+
+    const events = [];
+
+    for (const schedule of data.schedules) {
+    if (
+        !schedule ||
+        typeof schedule !== "object" ||
+        schedule.active !== true
+    ) {
+        continue;
+    }
+
+    if (
+        !Array.isArray(schedule.days) ||
+        !schedule.days.includes(weekday)
+    ) {
+        continue;
+    }
+
+    if (
+        !Array.isArray(schedule.times) ||
+        schedule.times.length === 0
+    ) {
+        continue;
+    }
+
+        const medications = data.inventory.filter(
+    item =>
+        item &&
+        item.id === schedule.medicationId
+);
+
+if (medications.length !== 1) {
+    continue;
+}
+
+const medication = medications[0];
+
+if (medication.archived === true) {
+    continue;
+}
+
+      const usedTimeIds = new Set();
+
+     for (const timeEntry of schedule.times) {
+    if (
+        !timeEntry ||
+        typeof timeEntry !== "object" ||
+        typeof timeEntry.id !== "string" ||
+        !timeEntry.id.trim() ||
+        typeof timeEntry.time !== "string" ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(timeEntry.time)
+    ) {
+        continue;
+    }
+
+       if (usedTimeIds.has(timeEntry.id)) {
+    continue;
+}
+
+usedTimeIds.add(timeEntry.id);
+
+    events.push({
+                id: `${schedule.id}:${timeEntry.id}:${dateKey}`,
+                scheduleId: schedule.id,
+                timeId: timeEntry.id,
+                medicationId: medication.id,
+                date: dateKey,
+                time: timeEntry.time,
+                medicationName: medication.name,
+                medicationForm: medication.form,
+                dosage: schedule.dosage,
+                quantityPerIntake: schedule.quantityPerIntake,
+                unit: medication.unit,
+                trackingMode: medication.trackingMode
+            });
+        }
+    }
+
+    events.sort((a, b) => a.time.localeCompare(b.time));
+
+    return events;
+}
+
+// ================================
+// Создание записи истории приёма
+// ================================
+
+function createMedicationIntakeRecord(event) {
+    if (
+        !event ||
+        typeof event !== "object" ||
+        Array.isArray(event)
+    ) {
+        throw new Error("Некорректное событие приёма.");
+    }
+
+    const requiredStrings = [
+        "id",
+        "scheduleId",
+        "timeId",
+        "medicationId",
+        "date",
+        "time",
+        "medicationName",
+        "medicationForm",
+        "dosage",
+        "unit",
+        "trackingMode"
+    ];
+
+    for (const field of requiredStrings) {
+        if (
+            typeof event[field] !== "string" ||
+            !event[field].trim()
+        ) {
+            throw new Error(
+                `Некорректное поле события: ${field}.`
+            );
+        }
+    }
+
+    if (
+        !Number.isFinite(event.quantityPerIntake) ||
+        event.quantityPerIntake <= 0
+    ) {
+        throw new Error(
+            "Некорректное количество лекарства на приём."
+        );
+    }
+
+    if (
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time)
+    ) {
+        throw new Error("Некорректное время по расписанию.");
+    }
+
+    if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(event.date)
+    ) {
+        throw new Error("Некорректная дата приёма.");
+    }
+
+    if (
+        !["precise", "unit", "usage"].includes(
+            event.trackingMode
+        )
+    ) {
+        throw new Error("Неизвестный режим складского учёта.");
+    }
+
+    if (
+        event.trackingMode !== "precise" &&
+        !Number.isInteger(event.quantityPerIntake)
+    ) {
+        throw new Error(
+            "Для этого режима количество должно быть целым."
+        );
+    }
+
+    const takenAt = new Date();
+
+    return {
+        id: generateId("intake"),
+        eventId: event.id,
+        scheduleId: event.scheduleId,
+        timeId: event.timeId,
+        medicationId: event.medicationId,
+
+        scheduledDate: event.date,
+        scheduledTime: event.time,
+
+        takenAt: takenAt.toISOString(),
+
+        medicationSnapshot: {
+            name: event.medicationName,
+            form: event.medicationForm,
+            dosage: event.dosage,
+            quantity: event.quantityPerIntake,
+            unit: event.unit,
+            trackingMode: event.trackingMode
+        },
+
+        status: "taken"
+    };
+}
+
+// ================================
+// Добавление записи в историю приёма
+// ================================
+
+function addMedicationIntakeRecord(data, record) {
+    if (
+        !data ||
+        !data.medicationHistory ||
+        typeof data.medicationHistory !== "object" ||
+        Array.isArray(data.medicationHistory)
+    ) {
+        throw new Error(
+            "Некорректная структура истории приёма."
+        );
+    }
+
+    if (
+        !record ||
+        typeof record !== "object" ||
+        Array.isArray(record)
+    ) {
+        throw new Error("Некорректная запись приёма.");
+    }
+
+    if (
+        typeof record.id !== "string" ||
+        !record.id.trim() ||
+        typeof record.eventId !== "string" ||
+        !record.eventId.trim()
+    ) {
+        throw new Error("Отсутствует ID записи или события.");
+    }
+
+    if (record.status !== "taken") {
+        throw new Error("Некорректный статус приёма.");
+    }
+
+    if (
+        typeof record.scheduleId !== "string" ||
+        !record.scheduleId.trim() ||
+        typeof record.timeId !== "string" ||
+        !record.timeId.trim() ||
+        typeof record.medicationId !== "string" ||
+        !record.medicationId.trim()
+    ) {
+        throw new Error("Некорректная связь с расписанием или лекарством.");
+    }
+
+    if (
+        typeof record.scheduledDate !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(record.scheduledDate)
+    ) {
+        throw new Error("Некорректная дата приёма.");
+    }
+
+    if (
+        typeof record.scheduledTime !== "string" ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(record.scheduledTime)
+    ) {
+        throw new Error("Некорректное время по расписанию.");
+    }
+
+    if (
+        typeof record.takenAt !== "string" ||
+        Number.isNaN(Date.parse(record.takenAt))
+    ) {
+        throw new Error("Некорректное фактическое время приёма.");
+    }
+
+    const snapshot = record.medicationSnapshot;
+
+    if (
+        !snapshot ||
+        typeof snapshot !== "object" ||
+        Array.isArray(snapshot)
+    ) {
+        throw new Error("Отсутствует снимок лекарства.");
+    }
+
+    for (const field of [
+        "name",
+        "form",
+        "dosage",
+        "unit",
+        "trackingMode"
+    ]) {
+        if (
+            typeof snapshot[field] !== "string" ||
+            !snapshot[field].trim()
+        ) {
+            throw new Error(
+                `Некорректный снимок лекарства: ${field}.`
+            );
+        }
+    }
+
+    if (
+        !Number.isFinite(snapshot.quantity) ||
+        snapshot.quantity <= 0
+    ) {
+        throw new Error("Некорректное количество в снимке лекарства.");
+    }
+
+    if (
+        !["precise", "unit", "usage"].includes(snapshot.trackingMode)
+    ) {
+        throw new Error("Неизвестный режим складского учёта.");
+    }
+
+    if (
+        snapshot.trackingMode !== "precise" &&
+        !Number.isInteger(snapshot.quantity)
+    ) {
+        throw new Error("Количество должно быть целым.");
+    }
+
+const date = record.scheduledDate;
+
+const allRecords = Object.values(
+    data.medicationHistory
+).flat();
+
+if (
+    data.medicationHistory[date] !== undefined &&
+    !Array.isArray(data.medicationHistory[date])
+) {
+    throw new Error(
+        "Повреждена история приёма за указанную дату."
+    );
+}
+
+    if (allRecords.some(item => item && item.id === record.id)) {
+        throw new Error("Запись с таким ID уже существует.");
+    }
+
+    if (
+        allRecords.some(
+            item => item && item.eventId === record.eventId
+        )
+    ) {
+        throw new Error("Этот приём уже записан в историю.");
+    }
+
+  if (!data.medicationHistory[date]) {
+    data.medicationHistory[date] = [];
+  }
+
+    data.medicationHistory[date].push(record);
+
+    return record;
+}
+
+// ================================
+// Поиск записи приёма по событию
+// ================================
+
+function findMedicationIntakeByEvent(data, eventId) {
+    if (
+        !data ||
+        !data.medicationHistory ||
+        typeof data.medicationHistory !== "object" ||
+        Array.isArray(data.medicationHistory)
+    ) {
+        throw new Error(
+            "Некорректная структура истории приёма."
+        );
+    }
+
+    if (
+        typeof eventId !== "string" ||
+        !eventId.trim()
+    ) {
+        throw new Error("Не указан ID события приёма.");
+    }
+
+    for (const records of Object.values(data.medicationHistory)) {
+        if (!Array.isArray(records)) {
+            throw new Error(
+                "Обнаружена повреждённая история приёма."
+            );
+        }
+
+        const record = records.find(
+            item => item && item.eventId === eventId
+        );
+
+        if (record) {
+            return record;
+        }
+    }
+
+    return null;
+}
+
+// ================================
+// Получение статуса приёма лекарства
+// ================================
+
+function getMedicationIntakeStatus(data, eventId) {
+    const record = findMedicationIntakeByEvent(data, eventId);
+
+    if (!record) {
+        return "pending";
+    }
+
+    if (record.status === "taken") {
+        return "taken";
+    }
+
+    if (record.status === "undone") {
+        return "undone";
+    }
+
+    throw new Error("Неизвестный статус приёма лекарства.");
+}
+
+// ================================
+// Получение событий со статусами
+// ================================
+
+function getMedicationIntakeEventsWithStatus(data, date) {
+    const events = getScheduledIntakeEvents(data, date);
+
+    return events.map(event => ({
+        ...event,
+        status: getMedicationIntakeStatus(data, event.id)
+    }));
+}
+
+// ================================
+// Статистика приёма за день
+// ================================
+
+function getDailyIntakeSummary(data, date) {
+    const events = getMedicationIntakeEventsWithStatus(data, date);
+
+    const summary = {
+        total: events.length,
+        taken: 0,
+        pending: 0,
+        undone: 0
+    };
+
+    for (const event of events) {
+        if (event.status === "taken") {
+            summary.taken++;
+        } else if (event.status === "pending") {
+            summary.pending++;
+        } else if (event.status === "undone") {
+            summary.undone++;
+        }
+    }
+
+  summary.completionPercentage =
+    summary.total === 0
+        ? 0
+        : Math.round((summary.taken / summary.total) * 100);
+
+    return summary;
+}
+
+function getMedicationIntakeHistoryByDate(data, date, status = null) {
+    if (
+        !data ||
+        !data.medicationHistory ||
+        typeof data.medicationHistory !== "object" ||
+        Array.isArray(data.medicationHistory)
+    ) {
+        throw new Error("Некорректная структура истории приёмов.");
+    }
+
+    if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+        throw new Error("Некорректная дата.");
+    }
+
+    const allowedStatuses = ["taken", "undone"];
+
+    if (
+        status !== null &&
+        !allowedStatuses.includes(status)
+    ) {
+        throw new Error("Некорректный статус фильтра истории.");
+    }
+
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    const dateKey = `${year}-${month}-${day}`;
+
+    const records = data.medicationHistory[dateKey];
+
+    if (records === undefined) {
+        return [];
+    }
+
+    if (!Array.isArray(records)) {
+        throw new Error("Некорректный список записей истории.");
+    }
+
+    const filteredRecords = status === null
+        ? records
+        : records.filter(record => record.status === status);
+
+    return filteredRecords.slice().sort((a, b) => {
+        return a.scheduledTime.localeCompare(b.scheduledTime);
+    });
+}
+
+function getMedicationIntakeHistoryByRange(data, startDate, endDate, status = null) {
+    if (
+        !(startDate instanceof Date) ||
+        Number.isNaN(startDate.getTime()) ||
+        !(endDate instanceof Date) ||
+        Number.isNaN(endDate.getTime())
+    ) {
+        throw new Error("Некорректный диапазон дат.");
+    }
+
+    if (startDate > endDate) {
+        throw new Error("Начальная дата позже конечной.");
+    }
+
+    const result = [];
+    const currentDate = new Date(
+        startDate.getFullYear(),
+        startDate.getMonth(),
+        startDate.getDate()
+    );
+
+    const lastDate = new Date(
+        endDate.getFullYear(),
+        endDate.getMonth(),
+        endDate.getDate()
+    );
+
+    while (currentDate <= lastDate) {
+        const records = getMedicationIntakeHistoryByDate(
+            data,
+            currentDate,
+            status
+        );
+
+        result.push(...records);
+
+        currentDate.setDate(currentDate.getDate() + 1);
+    }
+
+    return result.sort((a, b) => {
+        if (a.scheduledDate !== b.scheduledDate) {
+            return a.scheduledDate.localeCompare(b.scheduledDate);
+        }
+
+        return a.scheduledTime.localeCompare(b.scheduledTime);
+    });
+}
+
+function getMedicationIntakeStatistics(data, startDate, endDate) {
+    const records = getMedicationIntakeHistoryByRange(
+        data,
+        startDate,
+        endDate
+    );
+
+    const statistics = {
+        total: records.length,
+        taken: 0,
+        undone: 0,
+        completionPercentage: 0,
+        daysWithRecords: 0
+    };
+
+    const uniqueDays = new Set();
+
+    for (const record of records) {
+        uniqueDays.add(record.scheduledDate);
+
+        if (record.status === "taken") {
+            statistics.taken++;
+        } else if (record.status === "undone") {
+            statistics.undone++;
+        }
+    }
+
+    statistics.daysWithRecords = uniqueDays.size;
+
+    statistics.completionPercentage =
+        statistics.total === 0
+            ? 0
+            : Math.round(
+                (statistics.taken / statistics.total) * 100
+            );
+
+    return statistics;
+}
+
+function getMedicationIntakeStatisticsByMedication(
+    data,
+    medicationId,
+    startDate,
+    endDate
+) {
+    if (
+        typeof medicationId !== "string" ||
+        !medicationId.trim()
+    ) {
+        throw new Error("Некорректный ID лекарства.");
+    }
+
+    const records = getMedicationIntakeHistoryByRange(
+        data,
+        startDate,
+        endDate
+    ).filter(record => record.medicationId === medicationId);
+
+    const statistics = {
+        medicationId,
+        total: records.length,
+        taken: 0,
+        undone: 0,
+        completionPercentage: 0,
+        daysWithRecords: 0
+    };
+
+    const uniqueDays = new Set();
+
+    for (const record of records) {
+        uniqueDays.add(record.scheduledDate);
+
+        if (record.status === "taken") {
+            statistics.taken++;
+        } else if (record.status === "undone") {
+            statistics.undone++;
+        }
+    }
+
+    statistics.daysWithRecords = uniqueDays.size;
+
+    statistics.completionPercentage =
+        statistics.total === 0
+            ? 0
+            : Math.round(
+                (statistics.taken / statistics.total) * 100
+            );
+
+    return statistics;
+}
+
+// ================================
+// Поиск складской операции по ID
+// ================================
+
+function findInventoryOperationById(data, operationId) {
+    if (
+        !data ||
+        !Array.isArray(data.inventoryHistory)
+    ) {
+        throw new Error(
+            "Некорректная структура складского журнала."
+        );
+    }
+
+    if (
+        typeof operationId !== "string" ||
+        !operationId.trim()
+    ) {
+        throw new Error("Не указан ID складской операции.");
+    }
+
+    return data.inventoryHistory.find(
+        operation => operation && operation.id === operationId
+    ) || null;
+}
+
+// ================================
+// Отмена подтверждённого приёма
+// ================================
+
+function undoMedicationIntake(data, eventId) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory) ||
+        !Array.isArray(data.inventoryHistory) ||
+        !data.medicationHistory ||
+        typeof data.medicationHistory !== "object" ||
+        Array.isArray(data.medicationHistory)
+    ) {
+        throw new Error(
+            "Некорректная структура данных приложения."
+        );
+    }
+
+    const record = findMedicationIntakeByEvent(
+        data,
+        eventId
+    );
+
+    if (!record) {
+        throw new Error(
+            "Запись подтверждённого приёма не найдена."
+        );
+    }
+
+    if (record.status !== "taken") {
+        throw new Error(
+            "Этот приём уже отменён или имеет некорректный статус."
+        );
+    }
+
+    const originalOperation = data.inventoryHistory.find(
+        operation =>
+            operation &&
+            operation.type === "intake" &&
+            operation.intakeEventId === eventId &&
+            operation.intakeRecordId === record.id
+    );
+
+    if (!originalOperation) {
+        throw new Error(
+            "Исходная складская операция не найдена."
+        );
+    }
+
+    const medicationMatches = data.inventory.filter(
+        item => item && item.id === record.medicationId
+    );
+
+    if (medicationMatches.length !== 1) {
+        throw new Error(
+            "Не удалось однозначно определить лекарство на складе."
+        );
+    }
+
+    const medication = medicationMatches[0];
+
+    const undoOperation = createInventoryOperation({
+        medicationId: record.medicationId,
+        type: "intake_undo",
+        quantity: originalOperation.quantity,
+        relatedOperationId: originalOperation.id
+    });
+
+const previousQuantity = medication.quantity;
+const previousUpdatedAt = medication.updatedAt;
+
+const previousStatus = record.status;
+const previousUndoneAt = record.undoneAt;
+const previousUndoOperationId = record.undoOperationId;
+
+applyInventoryOperation(data, undoOperation);
+
+try {
+    record.status = "undone";
+
+    if (record.status !== "undone") {
+        throw new Error(
+            "Не удалось обновить статус записи приёма."
+        );
+    }
+
+    record.undoneAt = new Date().toISOString();
+    record.undoOperationId = undoOperation.id;
+} catch (error) {
+    medication.quantity = previousQuantity;
+    medication.updatedAt = previousUpdatedAt;
+
+    data.inventoryHistory = data.inventoryHistory.filter(
+        operation => operation.id !== undoOperation.id
+    );
+
+    record.status = previousStatus;
+    record.undoneAt = previousUndoneAt;
+    record.undoOperationId = previousUndoOperationId;
+
+    throw error;
+}
+
+    return {
+        record,
+        originalOperation,
+        undoOperation,
+        medication
+    };
+}
+
+// ================================
+// Подтверждение приёма лекарства
+// ================================
+
+function confirmMedicationIntake(data, event) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory) ||
+        !Array.isArray(data.inventoryHistory) ||
+        !Array.isArray(data.schedules)
+    ) {
+        throw new Error(
+            "Некорректная структура данных приложения."
+        );
+    }
+
+    if (
+        !event ||
+        typeof event !== "object" ||
+        Array.isArray(event)
+    ) {
+        throw new Error("Некорректное событие приёма.");
+    }
+
+    const existingRecord = findMedicationIntakeByEvent(
+        data,
+        event.id
+    );
+
+    if (existingRecord) {
+        throw new Error(
+            "Этот приём уже подтверждён."
+        );
+    }
+
+    const schedule = data.schedules.find(
+        item => item && item.id === event.scheduleId
+    );
+
+    if (!schedule || schedule.active !== true) {
+        throw new Error(
+            "Расписание не найдено или отключено."
+        );
+    }
+
+    const timeEntry = schedule.times.find(
+    item => item && item.id === event.timeId
+);
+
+const dateParts = event.date.split("-").map(Number);
+
+const eventDate = new Date(
+    dateParts[0],
+    dateParts[1] - 1,
+    dateParts[2]
+);
+
+const validDate =
+    eventDate.getFullYear() === dateParts[0] &&
+    eventDate.getMonth() === dateParts[1] - 1 &&
+    eventDate.getDate() === dateParts[2];
+
+if (
+    !validDate ||
+    !timeEntry ||
+    schedule.medicationId !== event.medicationId ||
+    timeEntry.time !== event.time ||
+    schedule.dosage !== event.dosage ||
+    schedule.quantityPerIntake !== event.quantityPerIntake ||
+    !schedule.days.includes(getWeekdayNumber(eventDate)) ||
+    event.id !== `${schedule.id}:${event.timeId}:${event.date}`
+) {
+    throw new Error(
+        "Событие больше не соответствует актуальному расписанию."
+    );
+}
+
+    const medicationMatches = data.inventory.filter(
+        item => item && item.id === event.medicationId
+    );
+
+    if (medicationMatches.length !== 1) {
+        throw new Error(
+            "Не удалось однозначно определить лекарство на складе."
+        );
+    }
+
+    const medication = medicationMatches[0];
+
+    if (
+        medication.trackingMode !== event.trackingMode ||
+        medication.name !== event.medicationName ||
+        medication.form !== event.medicationForm ||
+        medication.unit !== event.unit
+    ) {
+        throw new Error(
+            "Данные лекарства изменились после формирования события."
+        );
+    }
+
+    const record = createMedicationIntakeRecord(event);
+
+    const operation = createInventoryOperation({
+        medicationId: event.medicationId,
+        type: "intake",
+        quantity: event.quantityPerIntake,
+        intakeEventId: event.id,
+        intakeRecordId: record.id
+    });
+
+const previousQuantity = medication.quantity;
+const previousUpdatedAt = medication.updatedAt;
+
+applyInventoryOperation(data, operation);
+
+try {
+    addMedicationIntakeRecord(data, record);
+} catch (error) {
+    medication.quantity = previousQuantity;
+    medication.updatedAt = previousUpdatedAt;
+
+    data.inventoryHistory = data.inventoryHistory.filter(
+        item => item.id !== operation.id
+    );
+
+    throw error;
+}
+
+return {
+    record,
+    operation,
+    medication
+};
+}
+
+// ================================
+// Изменение остатка лекарства
+// ================================
+
+function updateInventoryQuantity(
+    medication,
+    newQuantity
+) {
+
+    if (!medication || !medication.id) {
+        throw new Error("Лекарство не найдено.");
+    }
+
+    if (
+        !Number.isFinite(newQuantity) ||
+        newQuantity < 0
+    ) {
+        throw new Error("Некорректное количество.");
+    }
+
+    if (
+        medication.trackingMode !== "precise" &&
+        !Number.isInteger(newQuantity)
+    ) {
+        throw new Error(
+            "Для этого режима разрешены только целые значения."
+        );
+    }
+
+    medication.quantity = newQuantity;
+    medication.updatedAt = new Date().toISOString();
+
+    return medication;
+
+}
+
+// ================================
+// Редактирование складского лекарства
+// ================================
+
+function updateInventoryMedication(data, medicationId, changes) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory)
+    ) {
+        throw new Error(
+            "Некорректная структура складских данных."
+        );
+    }
+
+    if (
+        typeof medicationId !== "string" ||
+        !medicationId.trim()
+    ) {
+        throw new Error("Не указан ID лекарства.");
+    }
+
+    if (
+        !changes ||
+        typeof changes !== "object" ||
+        Array.isArray(changes)
+    ) {
+        throw new Error("Некорректные данные для редактирования.");
+    }
+
+    const medications = data.inventory.filter(
+        item => item && item.id === medicationId
+    );
+
+    if (medications.length !== 1) {
+        throw new Error(
+            "Не удалось однозначно определить лекарство на складе."
+        );
+    }
+
+    const medication = medications[0];
+
+  if (medication.archived === true) {
+    throw new Error(
+        "Нельзя редактировать архивированное лекарство. Сначала восстановите его из архива."
+    );
+  }
+
+    const allowedFields = [
+        "name",
+        "form",
+        "unit",
+        "warningThreshold"
+    ];
+
+    const unknownFields = Object.keys(changes).filter(
+        field => !allowedFields.includes(field)
+    );
+
+    if (unknownFields.length > 0) {
+        throw new Error(
+            `Недопустимые поля для редактирования: ${unknownFields.join(", ")}.`
+        );
+    }
+
+    const updatedValues = {
+        name: changes.name ?? medication.name,
+        form: changes.form ?? medication.form,
+        unit: changes.unit ?? medication.unit,
+        warningThreshold:
+            changes.warningThreshold ?? medication.warningThreshold
+    };
+
+    if (
+        typeof updatedValues.name !== "string" ||
+        !updatedValues.name.trim()
+    ) {
+        throw new Error("Некорректное название лекарства.");
+    }
+
+    if (
+        typeof updatedValues.form !== "string" ||
+        !updatedValues.form.trim()
+    ) {
+        throw new Error("Некорректная форма лекарства.");
+    }
+
+    if (
+        typeof updatedValues.unit !== "string" ||
+        !updatedValues.unit.trim()
+    ) {
+        throw new Error("Некорректная единица учёта.");
+    }
+
+    if (
+        !Number.isFinite(updatedValues.warningThreshold) ||
+        updatedValues.warningThreshold < 0
+    ) {
+        throw new Error("Некорректный порог предупреждения.");
+    }
+
+    if (
+        medication.trackingMode !== "precise" &&
+        !Number.isInteger(updatedValues.warningThreshold)
+    ) {
+        throw new Error(
+            "Порог предупреждения должен быть целым числом."
+        );
+    }
+
+    medication.name = updatedValues.name.trim();
+    medication.form = updatedValues.form.trim();
+    medication.unit = updatedValues.unit.trim();
+    medication.warningThreshold = updatedValues.warningThreshold;
+    medication.updatedAt = new Date().toISOString();
+
+    return medication;
+}
+
+// ================================
+// Архивирование и удаление лекарства
+// ================================
+
+function deleteInventoryMedication(data, medicationId) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory) ||
+        !Array.isArray(data.schedules) ||
+        !Array.isArray(data.inventoryHistory) ||
+        !data.medicationHistory ||
+        typeof data.medicationHistory !== "object" ||
+        Array.isArray(data.medicationHistory)
+    ) {
+        throw new Error(
+            "Некорректная структура данных приложения."
+        );
+    }
+
+    if (
+        typeof medicationId !== "string" ||
+        !medicationId.trim()
+    ) {
+        throw new Error("Не указан ID лекарства.");
+    }
+
+    const medications = data.inventory.filter(
+        medication =>
+            medication &&
+            medication.id === medicationId
+    );
+
+    if (medications.length !== 1) {
+        throw new Error(
+            "Не удалось однозначно определить лекарство."
+        );
+    }
+
+    const medication = medications[0];
+
+    // Запрещаем удаление при наличии активных расписаний
+    const activeSchedules = data.schedules.filter(
+        schedule =>
+            schedule &&
+            schedule.medicationId === medicationId &&
+            schedule.active === true
+    );
+
+    if (activeSchedules.length > 0) {
+        throw new Error(
+            "Нельзя удалить лекарство с активным расписанием. Сначала отключите расписание."
+        );
+    }
+
+    // Проверяем историю приёмов
+    const hasIntakeHistory = Object.values(
+        data.medicationHistory
+    ).some(records => {
+        if (!Array.isArray(records)) {
+            throw new Error(
+                "Обнаружена повреждённая история приёма."
+            );
+        }
+
+        return records.some(
+            record =>
+                record &&
+                record.medicationId === medicationId
+        );
+    });
+
+    // Проверяем складской журнал
+    const hasInventoryHistory = data.inventoryHistory.some(
+        operation =>
+            operation &&
+            operation.medicationId === medicationId
+    );
+
+    // При наличии истории архивируем
+    const hasScheduleReferences = data.schedules.some(
+    schedule =>
+        schedule &&
+        schedule.medicationId === medicationId
+);
+
+if (
+    hasIntakeHistory ||
+    hasInventoryHistory ||
+    hasScheduleReferences
+) {
+        medication.archived = true;
+        medication.archivedAt = new Date().toISOString();
+        medication.updatedAt = medication.archivedAt;
+
+        return {
+            action: "archived",
+            medication
+        };
+    }
+
+    // Если истории нет — удаляем физически
+    data.inventory = data.inventory.filter(
+        item => item.id !== medicationId
+    );
+
+    return {
+        action: "deleted",
+        medication
+    };
+}
+
+// ================================
+// Восстановление лекарства из архива
+// ================================
+
+function restoreInventoryMedication(data, medicationId) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory)
+    ) {
+        throw new Error(
+            "Некорректная структура склада."
+        );
+    }
+
+    if (
+        typeof medicationId !== "string" ||
+        !medicationId.trim()
+    ) {
+        throw new Error("Не указан ID лекарства.");
+    }
+
+    const medications = data.inventory.filter(
+        medication =>
+            medication &&
+            medication.id === medicationId
+    );
+
+    if (medications.length !== 1) {
+        throw new Error(
+            "Не удалось однозначно определить лекарство."
+        );
+    }
+
+    const medication = medications[0];
+
+    if (medication.archived !== true) {
+        throw new Error(
+            "Лекарство не находится в архиве."
+        );
+    }
+
+    const updatedAt = new Date().toISOString();
+
+    medication.archived = false;
+    delete medication.archivedAt;
+    medication.updatedAt = updatedAt;
+
+    return medication;
+}
+
+// ================================
+// Определение состояния складского запаса
+// ================================
+
+function getInventoryStockStatus(medication) {
+    if (
+        !medication ||
+        typeof medication !== "object"
+    ) {
+        throw new Error("Некорректные данные лекарства.");
+    }
+
+    if (
+        !Number.isFinite(medication.quantity) ||
+        medication.quantity < 0
+    ) {
+        throw new Error("Некорректный остаток лекарства.");
+    }
+
+    if (
+        !Number.isFinite(medication.warningThreshold) ||
+        medication.warningThreshold < 0
+    ) {
+        throw new Error("Некорректный порог предупреждения.");
+    }
+
+    if (medication.quantity === 0) {
+        return "empty";
+    }
+
+    if (
+        medication.quantity <= medication.warningThreshold
+    ) {
+        return "low";
+    }
+
+    return "normal";
+}
+
+// ================================
+// Получение лекарств с низким остатком
+// ================================
+
+function getLowStockMedications(data) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory)
+    ) {
+        throw new Error(
+            "Некорректная структура складских данных."
+        );
+    }
+
+    return data.inventory.filter(medication => {
+    if (medication.archived === true) {
+        return false;
+    }
+
+    const status = getInventoryStockStatus(medication);
+
+    return status === "low" || status === "empty";
+});
+}
+
+// ================================
+// Сводка складских запасов
+// ================================
+
+function getInventorySummary(data) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory)
+    ) {
+        throw new Error(
+            "Некорректная структура складских данных."
+        );
+    }
+
+    const activeMedications = data.inventory.filter(
+        medication => medication.archived !== true
+    );
+
+    const summary = {
+        total: activeMedications.length,
+        normal: 0,
+        low: 0,
+        empty: 0
+    };
+
+    for (const medication of activeMedications) {
+        const status = getInventoryStockStatus(medication);
+
+        summary[status]++;
+    }
+
+    return summary;
+}
+
+// ================================
+// Получение активных лекарств
+// ================================
+
+function getActiveInventoryMedications(data) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory)
+    ) {
+        throw new Error(
+            "Некорректная структура складских данных."
+        );
+    }
+
+    return data.inventory.filter(
+        medication => medication.archived !== true
+    );
+}
+
+// ================================
+// Получение архивных лекарств
+// ================================
+
+function getArchivedInventoryMedications(data) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory)
+    ) {
+        throw new Error(
+            "Некорректная структура складских данных."
+        );
+    }
+
+    return data.inventory.filter(
+        medication => medication.archived === true
+    );
+}
+
+ // ================================
+// Применение складской операции
+// ================================
+
+function applyInventoryOperation(data, operation) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory) ||
+        !Array.isArray(data.inventoryHistory)
+    ) {
+        throw new Error(
+            "Некорректная структура складских данных."
+        );
+    }
+
+    if (
+        !operation ||
+        typeof operation !== "object" ||
+        Array.isArray(operation)
+    ) {
+        throw new Error("Некорректная складская операция.");
+    }
+
+    if (
+        typeof operation.id !== "string" ||
+        !operation.id.trim() ||
+        typeof operation.medicationId !== "string" ||
+        !operation.medicationId.trim()
+    ) {
+        throw new Error(
+            "Некорректный идентификатор операции или лекарства."
+        );
+    }
+
+    const allowedTypes = [
+        "initial",
+        "replenishment",
+        "manual_adjustment",
+        "usage",
+        "intake",
+        "intake_undo"
+    ];
+
+    if (!allowedTypes.includes(operation.type)) {
+        throw new Error(
+            "Неизвестный тип складской операции."
+        );
+    }
+
+    if (
+        !Number.isFinite(operation.quantity) ||
+        operation.quantity <= 0
+    ) {
+        throw new Error(
+            "Количество операции должно быть больше нуля."
+        );
+    }
+
+    if (
+        operation.type === "manual_adjustment" &&
+        !["increase", "decrease"].includes(operation.direction)
+    ) {
+        throw new Error(
+            "Некорректное направление корректировки."
+        );
+    }
+
+  if (operation.type === "intake") {
+    if (
+        typeof operation.intakeEventId !== "string" ||
+        !operation.intakeEventId.trim() ||
+        typeof operation.intakeRecordId !== "string" ||
+        !operation.intakeRecordId.trim()
+    ) {
+        throw new Error(
+            "Операция приёма не связана с историей."
+        );
+    }
+} else if (
+    operation.intakeEventId != null ||
+    operation.intakeRecordId != null
+) {
+    throw new Error(
+        "Некорректная связь складской операции с приёмом."
+    );
+  }
+
+    if (
+        operation.type !== "manual_adjustment" &&
+        operation.direction !== null &&
+        operation.direction !== undefined
+    ) {
+        throw new Error(
+            "Направление допускается только для ручной корректировки."
+        );
+    }
+
+    if (
+        data.inventoryHistory.some(
+            item => item && item.id === operation.id
+        )
+    ) {
+        throw new Error(
+            "Эта складская операция уже была применена."
+        );
+    }
+
+  if (
+    operation.type === "intake" &&
+    data.inventoryHistory.some(
+        item =>
+            item &&
+            item.type === "intake" &&
+            item.intakeEventId === operation.intakeEventId
+    )
+) {
+    throw new Error(
+        "Это событие приёма уже списано со склада."
+    );
+  }
+
+  if (operation.type === "intake_undo") {
+    if (
+        typeof operation.relatedOperationId !== "string" ||
+        !operation.relatedOperationId.trim()
+    ) {
+        throw new Error(
+            "Не указана исходная операция приёма."
+        );
+    }
+
+    const originalOperation = data.inventoryHistory.find(
+        item => item && item.id === operation.relatedOperationId
+    );
+
+    if (!originalOperation) {
+        throw new Error(
+            "Исходная операция приёма не найдена."
+        );
+    }
+
+    if (originalOperation.type !== "intake") {
+        throw new Error(
+            "Можно отменить только операцию приёма."
+        );
+    }
+
+    if (
+        originalOperation.medicationId !== operation.medicationId
+    ) {
+        throw new Error(
+            "Лекарство не совпадает с исходным приёмом."
+        );
+    }
+
+    if (originalOperation.quantity !== operation.quantity) {
+        throw new Error(
+            "Количество отмены не совпадает с исходным приёмом."
+        );
+    }
+
+    const alreadyUndone = data.inventoryHistory.some(
+        item =>
+            item &&
+            item.type === "intake_undo" &&
+            item.relatedOperationId === operation.relatedOperationId
+    );
+
+    if (alreadyUndone) {
+        throw new Error(
+            "Этот приём уже был отменён."
+        );
+    }
+  }
+
+    const medicationMatches = data.inventory.filter(
+        item => item && item.id === operation.medicationId
+    );
+
+    if (medicationMatches.length === 0) {
+        throw new Error("Лекарство не найдено на складе.");
+    }
+
+    if (medicationMatches.length > 1) {
+        throw new Error(
+            "Обнаружены дубликаты лекарства на складе."
+        );
+    }
+
+    const medication = medicationMatches[0];
+
+  if (
+    medication.archived === true &&
+    operation.type !== "intake_undo"
+) {
+    throw new Error(
+        "Нельзя выполнять складские операции для архивированного лекарства. Сначала восстановите его из архива."
+    );
+  }
+
+    if (
+        !["precise", "unit", "usage"].includes(
+            medication.trackingMode
+        )
+    ) {
+        throw new Error("Некорректный режим складского учёта.");
+    }
+
+    if (
+        !Number.isFinite(medication.quantity) ||
+        medication.quantity < 0
+    ) {
+        throw new Error("Некорректный текущий остаток.");
+    }
+
+    if (
+        medication.trackingMode !== "precise" &&
+        (
+            !Number.isInteger(medication.quantity) ||
+            !Number.isInteger(operation.quantity)
+        )
+    ) {
+        throw new Error(
+            "Для этого режима разрешены только целые значения."
+        );
+    }
+
+    let delta = 0;
+
+    switch (operation.type) {
+        case "initial":
+        case "replenishment":
+            delta = operation.quantity;
+            break;
+
+        case "manual_adjustment":
+            delta = operation.direction === "increase"
+                ? operation.quantity
+                : -operation.quantity;
+            break;
+
+        case "intake":
+            if (medication.trackingMode !== "usage") {
+                delta = -operation.quantity;
+            }
+            break;
+
+        case "intake_undo":
+            if (medication.trackingMode !== "usage") {
+                delta = operation.quantity;
+            }
+            break;
+
+        case "usage":
+            delta = 0;
+            break;
+    }
+
+    const newQuantity = medication.quantity + delta;
+
+    if (!Number.isFinite(newQuantity)) {
+        throw new Error("Некорректный итоговый остаток.");
+    }
+
+    if (newQuantity < 0) {
+        throw new Error("Недостаточно лекарства на складе.");
+    }
+
+    const previousQuantity = medication.quantity;
+    const previousUpdatedAt = medication.updatedAt;
+
+    try {
+        updateInventoryQuantity(medication, newQuantity);
+
+        data.inventoryHistory.push(operation);
+    } catch (error) {
+        medication.quantity = previousQuantity;
+        medication.updatedAt = previousUpdatedAt;
+
+        throw error;
+    }
+
+    return {
+        medication,
+        operation
+    };
+}
+
+// ================================
+// Пополнение складского остатка
+// ================================
+
+function replenishInventoryMedication(
+    data,
+    medicationId,
+    quantity,
+    reason = "Пополнение запасов"
+) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory) ||
+        !Array.isArray(data.inventoryHistory)
+    ) {
+        throw new Error(
+            "Некорректная структура складских данных."
+        );
+    }
+
+    if (
+        typeof medicationId !== "string" ||
+        !medicationId.trim()
+    ) {
+        throw new Error("Не указан ID лекарства.");
+    }
+
+    if (
+        !Number.isFinite(quantity) ||
+        quantity <= 0
+    ) {
+        throw new Error(
+            "Количество пополнения должно быть больше нуля."
+        );
+    }
+
+    const medications = data.inventory.filter(
+        item => item && item.id === medicationId
+    );
+
+    if (medications.length !== 1) {
+        throw new Error(
+            "Не удалось однозначно определить лекарство на складе."
+        );
+    }
+
+    const medication = medications[0];
+
+    if (
+        medication.trackingMode !== "precise" &&
+        !Number.isInteger(quantity)
+    ) {
+        throw new Error(
+            "Для этого режима разрешены только целые значения."
+        );
+    }
+
+    const operation = createInventoryOperation({
+        medicationId,
+        type: "replenishment",
+        quantity,
+        reason
+    });
+
+    applyInventoryOperation(data, operation);
+
+    return {
+        medication,
+        operation
+    };
+}
+
+// ================================
+// Ручная корректировка остатка
+// ================================
+
+function adjustInventoryMedication(
+    data,
+    medicationId,
+    quantity,
+    direction,
+    reason
+) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory) ||
+        !Array.isArray(data.inventoryHistory)
+    ) {
+        throw new Error(
+            "Некорректная структура складских данных."
+        );
+    }
+
+    if (
+        typeof medicationId !== "string" ||
+        !medicationId.trim()
+    ) {
+        throw new Error("Не указан ID лекарства.");
+    }
+
+    if (
+        !Number.isFinite(quantity) ||
+        quantity <= 0
+    ) {
+        throw new Error(
+            "Количество корректировки должно быть больше нуля."
+        );
+    }
+
+    if (!["increase", "decrease"].includes(direction)) {
+        throw new Error(
+            "Укажите направление корректировки."
+        );
+    }
+
+    if (
+        typeof reason !== "string" ||
+        !reason.trim()
+    ) {
+        throw new Error(
+            "Укажите причину корректировки."
+        );
+    }
+
+    const medications = data.inventory.filter(
+        item => item && item.id === medicationId
+    );
+
+    if (medications.length !== 1) {
+        throw new Error(
+            "Не удалось однозначно определить лекарство на складе."
+        );
+    }
+
+    const medication = medications[0];
+
+    if (
+        medication.trackingMode !== "precise" &&
+        !Number.isInteger(quantity)
+    ) {
+        throw new Error(
+            "Для этого режима разрешены только целые значения."
+        );
+    }
+
+    const operation = createInventoryOperation({
+        medicationId,
+        type: "manual_adjustment",
+        quantity,
+        direction,
+        reason
+    });
+
+    applyInventoryOperation(data, operation);
+
+    return {
+        medication,
+        operation
+    };
+}
+
+
+// ================================
+// Создание складской операции
+// ================================
+
+function createInventoryOperation({
+    medicationId,
+    type,
+    quantity,
+    reason = "",
+    direction = null,
+    relatedOperationId = null,
+    intakeEventId = null,
+    intakeRecordId = null
+}) {
+    const allowedTypes = [
+        "initial",
+        "replenishment",
+        "manual_adjustment",
+        "usage",
+        "intake",
+        "intake_undo"
+    ];
+
+    if (
+        typeof medicationId !== "string" ||
+        !medicationId.trim()
+    ) {
+        throw new Error("Не указан ID лекарства.");
+    }
+
+    if (!allowedTypes.includes(type)) {
+        throw new Error("Неизвестный тип операции.");
+    }
+
+    if (
+        !Number.isFinite(quantity) ||
+        quantity <= 0
+    ) {
+        throw new Error(
+            "Количество операции должно быть больше нуля."
+        );
+    }
+
+    if (
+        type === "manual_adjustment" &&
+        !["increase", "decrease"].includes(direction)
+    ) {
+        throw new Error(
+            "Укажите направление ручной корректировки."
+        );
+    }
+
+    if (
+        type !== "manual_adjustment" &&
+        direction !== null
+    ) {
+        throw new Error(
+            "Направление допускается только для ручной корректировки."
+        );
+    }
+
+    if (
+        type === "intake_undo" &&
+        (
+            typeof relatedOperationId !== "string" ||
+            !relatedOperationId.trim()
+        )
+    ) {
+        throw new Error(
+            "Для отмены приёма необходимо указать ID исходной операции."
+        );
+    }
+
+    if (
+        type !== "intake_undo" &&
+        relatedOperationId !== null
+    ) {
+        throw new Error(
+            "Связь с исходной операцией допускается только для отмены приёма."
+        );
+    }
+
+  if (type === "intake") {
+    if (
+        typeof intakeEventId !== "string" ||
+        !intakeEventId.trim() ||
+        typeof intakeRecordId !== "string" ||
+        !intakeRecordId.trim()
+    ) {
+        throw new Error(
+            "Для приёма необходимо указать ID события и записи истории."
+        );
+    }
+} else if (
+    intakeEventId !== null ||
+    intakeRecordId !== null
+) {
+    throw new Error(
+        "Связь с событием приёма допускается только для операции intake."
+    );
+  }
+
+return {
+    id: generateId("operation"),
+    medicationId,
+    type,
+    quantity,
+    direction,
+    relatedOperationId,
+    intakeEventId,
+    intakeRecordId,
+    reason: String(reason).trim(),
+    createdAt: new Date().toISOString()
+};
+}
+
 // Загружаем список лекарств
 const savedMedications = localStorage.getItem("medicationsList");
 
@@ -1094,4 +4237,3 @@ endDate: endDate
 
     }
 );
-

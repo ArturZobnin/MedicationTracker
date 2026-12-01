@@ -418,6 +418,78 @@
 
 </div>
 
+  <!-- Форма пополнения склада -->
+<div id="replenishmentModal" class="modal">
+
+    <div class="modal-content">
+
+        <div class="modal-header">
+
+            <h2>Пополнение остатка</h2>
+
+            <button
+                type="button"
+                class="close-button"
+                onclick="closeReplenishmentForm()"
+            >
+                ×
+            </button>
+
+        </div>
+
+        <form id="replenishmentForm">
+
+            <input
+                type="hidden"
+                id="replenishmentMedicationId"
+            >
+
+            <label for="replenishmentMedicationName">
+                Препарат
+            </label>
+
+            <input
+                type="text"
+                id="replenishmentMedicationName"
+                readonly
+            >
+
+            <label for="replenishmentQuantity">
+                Количество пополнения
+            </label>
+
+            <input
+                type="number"
+                id="replenishmentQuantity"
+                min="0"
+                step="any"
+                required
+            >
+
+            <label for="replenishmentReason">
+                Причина пополнения
+            </label>
+
+            <input
+                type="text"
+                id="replenishmentReason"
+                value="Пополнение запасов"
+                required
+            >
+
+            <button
+                type="submit"
+                class="save-button"
+            >
+                Пополнить остаток
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
 
 </main>
 

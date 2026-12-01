@@ -26,62 +26,74 @@
 
     // Создание карточки складского препарата
     function createInventoryCard(medication) {
-        const card = document.createElement("div");
-        card.className = "inventory-card";
+    const card = document.createElement("div");
+    card.className = "inventory-card";
 
-        const status = getInventoryStockStatus(medication);
+    const status = getInventoryStockStatus(medication);
 
-        const statusLabels = {
-            normal: "В наличии",
-            low: "Мало",
-            empty: "Закончилось"
-        };
+    const statusLabels = {
+        normal: "В наличии",
+        low: "Мало",
+        empty: "Закончилось"
+    };
 
-        const header = document.createElement("div");
-        header.className = "inventory-card-header";
+    const header = document.createElement("div");
+    header.className = "inventory-card-header";
 
-        const name = document.createElement("h3");
-        name.className = "inventory-card-name";
-        name.textContent = medication.name;
+    const name = document.createElement("h3");
+    name.className = "inventory-card-name";
+    name.textContent = medication.name;
 
-        const statusElement = document.createElement("span");
-        statusElement.className = "inventory-card-status";
+    const statusElement = document.createElement("span");
+    statusElement.className = "inventory-card-status";
 
-        if (status === "low") {
-            statusElement.classList.add("low");
-        }
-
-        if (status === "empty") {
-            statusElement.classList.add("empty");
-        }
-
-        statusElement.textContent = statusLabels[status];
-
-        header.append(name, statusElement);
-
-        const details = document.createElement("div");
-        details.className = "inventory-card-details";
-        details.textContent = medication.form;
-
-        const stock = document.createElement("div");
-        stock.className = "inventory-card-stock";
-
-        if (status === "low") {
-            stock.classList.add("low");
-        }
-
-        if (status === "empty") {
-            stock.classList.add("empty");
-        }
-
-        stock.textContent =
-            `Остаток: ${medication.quantity} ${medication.unit}`;
-
-        card.append(header, details, stock);
-
-        return card;
+    if (status === "low") {
+        statusElement.classList.add("low");
     }
 
+    if (status === "empty") {
+        statusElement.classList.add("empty");
+    }
+
+    statusElement.textContent = statusLabels[status];
+
+    header.append(name, statusElement);
+
+    const details = document.createElement("div");
+    details.className = "inventory-card-details";
+    details.textContent = medication.form;
+
+    const stock = document.createElement("div");
+    stock.className = "inventory-card-stock";
+
+    if (status === "low") {
+        stock.classList.add("low");
+    }
+
+    if (status === "empty") {
+        stock.classList.add("empty");
+    }
+
+    stock.textContent =
+        `Остаток: ${medication.quantity} ${medication.unit}`;
+
+    const actions = document.createElement("div");
+    actions.className = "inventory-card-actions";
+
+    const replenishButton = document.createElement("button");
+    replenishButton.type = "button";
+    replenishButton.textContent = "Пополнить";
+
+    replenishButton.addEventListener("click", () => {
+        openReplenishmentForm(medication.id);
+    });
+
+    actions.append(replenishButton);
+
+    card.append(header, details, stock, actions);
+
+    return card;
+}
     // Отображение списка складских препаратов
     function renderInventory() {
         const medications = getActiveInventoryMedications(appData);
@@ -143,12 +155,59 @@
         modal.classList.remove("active");
     }
 
+  function openReplenishmentForm(medicationId) {
+    const medication = appData.inventory.find(
+        item => item.id === medicationId
+    );
+
+    if (!medication) {
+        alert("Препарат не найден.");
+        return;
+    }
+
+    const form = document.getElementById("replenishmentForm");
+
+    form.reset();
+
+    document.getElementById(
+        "replenishmentMedicationId"
+    ).value = medication.id;
+
+    document.getElementById(
+        "replenishmentMedicationName"
+    ).value = medication.name;
+
+    const quantityInput = document.getElementById(
+        "replenishmentQuantity"
+    );
+
+    if (medication.trackingMode === "precise") {
+        quantityInput.step = "any";
+        quantityInput.min = "0.000001";
+    } else {
+        quantityInput.step = "1";
+        quantityInput.min = "1";
+    }
+
+    document.getElementById(
+        "replenishmentModal"
+    ).classList.add("active");
+  }
+
+  function closeReplenishmentForm() {
+    document.getElementById(
+        "replenishmentModal"
+    ).classList.remove("active");
+  }
+
     // Делаем функции доступными для HTML onclick
     window.openInventoryMedicationForm =
         openInventoryMedicationForm;
 
     window.closeInventoryMedicationForm =
         closeInventoryMedicationForm;
+
+  window.closeReplenishmentForm = closeReplenishmentForm;
 
     // Обработка добавления нового препарата
     const inventoryMedicationForm = document.getElementById(
@@ -203,6 +262,61 @@
             alert("Не удалось добавить препарат: " + error.message);
         }
     });
+
+  const replenishmentForm = document.getElementById(
+    "replenishmentForm"
+);
+
+replenishmentForm.addEventListener("submit", event => {
+    event.preventDefault();
+
+    try {
+        const medicationId = document.getElementById(
+            "replenishmentMedicationId"
+        ).value;
+
+        const quantity = Number(
+            document.getElementById(
+                "replenishmentQuantity"
+            ).value
+        );
+
+        const reason = document.getElementById(
+            "replenishmentReason"
+        ).value.trim();
+
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+            alert("Укажи корректное количество пополнения.");
+            return;
+        }
+
+        if (!reason) {
+            alert("Укажи причину пополнения.");
+            return;
+        }
+
+        replenishInventoryMedication(
+            appData,
+            medicationId,
+            quantity,
+            reason
+        );
+
+        saveNewDataStructure(appData);
+
+        closeReplenishmentForm();
+
+        renderInventory();
+
+        replenishmentForm.reset();
+
+        alert("Остаток успешно пополнен.");
+    } catch (error) {
+        alert(
+            "Не удалось пополнить остаток: " + error.message
+        );
+    }
+});
 
     // Правила складского учёта для форм выпуска
     const inventoryFormRules = {

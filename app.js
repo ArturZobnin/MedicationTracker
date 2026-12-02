@@ -1211,6 +1211,152 @@ function addMedicationSchedule(data, schedule) {
 }
 
 // ================================
+// Редактирование назначения расписания
+// ================================
+
+function updateMedicationSchedule(data, updatedSchedule) {
+    if (
+        !data ||
+        !Array.isArray(data.inventory) ||
+        !Array.isArray(data.schedules)
+    ) {
+        throw new Error("Некорректная структура данных расписания.");
+    }
+
+    if (
+        !updatedSchedule ||
+        typeof updatedSchedule !== "object" ||
+        Array.isArray(updatedSchedule) ||
+        typeof updatedSchedule.id !== "string"
+    ) {
+        throw new Error("Некорректные данные обновления расписания.");
+    }
+
+    const matches = data.schedules.filter(
+        item => item.id === updatedSchedule.id
+    );
+
+    if (matches.length !== 1) {
+        throw new Error("Не удалось однозначно определить расписание.");
+    }
+
+    const currentSchedule = matches[0];
+
+    const medication = data.inventory.find(
+        item => item.id === updatedSchedule.medicationId
+    );
+
+    if (!medication || medication.archived === true) {
+        throw new Error("Выбранный препарат недоступен.");
+    }
+
+    if (
+        typeof updatedSchedule.dosage !== "string" ||
+        !updatedSchedule.dosage.trim()
+    ) {
+        throw new Error("Укажите дозировку.");
+    }
+
+    if (
+        !Number.isFinite(updatedSchedule.quantityPerIntake) ||
+        updatedSchedule.quantityPerIntake <= 0
+    ) {
+        throw new Error("Некорректное количество на приём.");
+    }
+
+    if (
+        medication.trackingMode !== "precise" &&
+        !Number.isInteger(updatedSchedule.quantityPerIntake)
+    ) {
+        throw new Error("Количество на приём должно быть целым.");
+    }
+
+    if (!isValidScheduleDate(updatedSchedule.startDate)) {
+        throw new Error("Укажите корректную дату начала курса.");
+    }
+
+    if (
+        updatedSchedule.endDate !== null &&
+        (
+            !isValidScheduleDate(updatedSchedule.endDate) ||
+            updatedSchedule.endDate < updatedSchedule.startDate
+        )
+    ) {
+        throw new Error("Некорректная дата окончания курса.");
+    }
+
+    if (
+        !Array.isArray(updatedSchedule.days) ||
+        updatedSchedule.days.length === 0 ||
+        updatedSchedule.days.some(
+            day => !Number.isInteger(day) || day < 1 || day > 7
+        ) ||
+        new Set(updatedSchedule.days).size !== updatedSchedule.days.length
+    ) {
+        throw new Error("Выберите корректные дни приёма.");
+    }
+
+    if (
+        !Array.isArray(updatedSchedule.times) ||
+        updatedSchedule.times.length === 0
+    ) {
+        throw new Error("Добавьте хотя бы одно время приёма.");
+    }
+
+    const usedTimes = new Set();
+
+    const normalizedTimes = updatedSchedule.times.map(item => {
+        if (
+            !item ||
+            typeof item.time !== "string" ||
+            !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.time)
+        ) {
+            throw new Error("Некорректное время приёма.");
+        }
+
+        if (usedTimes.has(item.time)) {
+            throw new Error("Время приёма не должно повторяться.");
+        }
+
+        usedTimes.add(item.time);
+
+const sameIntakeConfiguration =
+    currentSchedule.medicationId === updatedSchedule.medicationId &&
+    currentSchedule.dosage === updatedSchedule.dosage &&
+    currentSchedule.quantityPerIntake ===
+        updatedSchedule.quantityPerIntake;
+
+const existingTime = sameIntakeConfiguration
+    ? currentSchedule.times.find(
+        oldTime => oldTime.time === item.time
+    )
+    : null;
+
+        return {
+            id: existingTime
+                ? existingTime.id
+                : generateId("time"),
+            time: item.time
+        };
+    });
+
+    const now = new Date().toISOString();
+
+    Object.assign(currentSchedule, {
+        medicationId: updatedSchedule.medicationId,
+        dosage: updatedSchedule.dosage.trim(),
+        quantityPerIntake: updatedSchedule.quantityPerIntake,
+        days: [...updatedSchedule.days].sort((a, b) => a - b),
+        times: normalizedTimes,
+        startDate: updatedSchedule.startDate,
+        endDate: updatedSchedule.endDate,
+        updatedAt: now
+    });
+
+    return currentSchedule;
+}
+
+// ================================
 // Изменение статуса расписания
 // ================================
 

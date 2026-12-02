@@ -656,7 +656,13 @@
     font-size: 15px;
     font-weight: 600;
     color: #34794f;
-    white-space: nowrap;
+
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+    line-height: 1.5;
+
+    max-width: 100%;
 }
 
 /* Группировка лекарств в расписании */
@@ -1338,4 +1344,47 @@
 
 .stock-search-wrapper.has-value .stock-search-clear {
     display: flex;
+}
+
+
+/* Кнопка редактирования расписания */
+
+.schedule-edit-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    align-self: center;
+
+    min-height: 38px;
+    padding: 0 13px;
+    margin-left: auto;
+
+    border: 1px solid #d5e5da;
+    border-radius: 11px;
+
+    background: #f1f7f3;
+    color: #287345;
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 650;
+
+    white-space: nowrap;
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.15s ease;
+}
+
+.schedule-edit-button:active {
+    background: #e2f0e6;
+    transform: scale(0.96);
+}
+
+.schedule-edit-button:focus-visible {
+    outline: 3px solid rgba(40, 115, 69, 0.2);
+    outline-offset: 2px;
 }

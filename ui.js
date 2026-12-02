@@ -446,11 +446,25 @@ const archivedMedications = getArchivedInventoryMedications(appData)
 }
 
   // Открытие формы создания расписания
-function openMedicationScheduleForm() {
+function openMedicationScheduleForm(scheduleId = null) {
     medicationScheduleFormContent.replaceChildren();
 
-    const medications = getActiveInventoryMedications(appData);
+    const existingSchedule = scheduleId
+        ? appData.schedules.find(item => item.id === scheduleId)
+        : null;
 
+    if (scheduleId && (!existingSchedule || !existingSchedule.active)) {
+        const message = document.createElement("div");
+        message.className = "placeholder-card";
+        message.textContent =
+            "Не удалось найти активное расписание для редактирования.";
+
+        medicationScheduleFormContent.append(message);
+        medicationScheduleModal.classList.add("active");
+        return;
+    }
+
+    const medications = getActiveInventoryMedications(appData);
     if (medications.length === 0) {
         const message = document.createElement("div");
         message.className = "placeholder-card";
@@ -460,8 +474,11 @@ function openMedicationScheduleForm() {
         medicationScheduleFormContent.append(message);
 } else {
     medicationScheduleFormContent.innerHTML = `
-        <form id="medicationScheduleForm">
+<form id="medicationScheduleForm">
 
+    <h3 class="schedule-form-title">
+        ${existingSchedule ? "Редактировать расписание" : "Новое расписание"}
+    </h3>
             <label for="scheduleMedicationId">
                 Препарат
             </label>
@@ -576,12 +593,20 @@ function openMedicationScheduleForm() {
     + Добавить время
 </button>
 
-            <button type="submit" class="add-button">
-                Создать расписание
-            </button>
+<button type="submit" class="add-button">
+    ${existingSchedule ? "Сохранить изменения" : "Создать расписание"}
+</button>
 
         </form>
     `;
+
+          const scheduleForm = document.getElementById(
+        "medicationScheduleForm"
+    );
+
+    if (existingSchedule) {
+        scheduleForm.dataset.scheduleId = existingSchedule.id;
+    }
 
     // Настройка дат курса лечения
 
@@ -625,10 +650,45 @@ function openMedicationScheduleForm() {
         );
     });
 
+     // Заполнение основных полей при редактировании
+if (existingSchedule) {
+    medicationSelect.value = existingSchedule.medicationId;
+
+    document.getElementById("scheduleDosage").value =
+        existingSchedule.dosage;
+
+    document.getElementById("scheduleQuantity").value =
+        existingSchedule.quantityPerIntake;
+
+    const startDateInput = document.getElementById(
+        "scheduleStartDate"
+    );
+
+    const endDateInput = document.getElementById(
+        "scheduleEndDate"
+    );
+
+    startDateInput.value =
+        existingSchedule.startDate || localToday;
+
+    endDateInput.value =
+        existingSchedule.endDate || "";
+
+    endDateInput.min = startDateInput.value;
+
+    document.querySelectorAll(
+        'input[name="scheduleDay"]'
+    ).forEach(input => {
+        input.checked = existingSchedule.days.includes(
+            Number(input.value)
+        );
+    });
+}
       const quantityInput = document.getElementById("scheduleQuantity");
 const quantityUnit = document.getElementById("scheduleQuantityUnit");
 
-function updateScheduleQuantitySettings() {
+
+function updateScheduleQuantitySettings(resetQuantity = false) {
     const medication = medications.find(
         item => item.id === medicationSelect.value
     );
@@ -636,6 +696,7 @@ function updateScheduleQuantitySettings() {
     if (!medication) {
         quantityUnit.textContent = "";
         quantityInput.step = "any";
+        quantityInput.min = "0.000001";
         return;
     }
 
@@ -643,15 +704,21 @@ function updateScheduleQuantitySettings() {
 
     if (medication.trackingMode === "precise") {
         quantityInput.step = "any";
+        quantityInput.min = "0.000001";
     } else {
         quantityInput.step = "1";
-        quantityInput.value = "1";
+        quantityInput.min = "1";
+
+        if (resetQuantity) {
+            quantityInput.value = "1";
+        }
     }
 }
 
+
 medicationSelect.addEventListener(
     "change",
-    updateScheduleQuantitySettings
+    () => updateScheduleQuantitySettings(true)
 );
 
 updateScheduleQuantitySettings();
@@ -663,6 +730,38 @@ updateScheduleQuantitySettings();
 const addTimeButton = document.getElementById(
     "addScheduleTimeButton"
 );
+
+      // Восстановление временных слотов при редактировании
+if (existingSchedule) {
+    timesContainer.replaceChildren();
+
+    existingSchedule.times.forEach(timeEntry => {
+        const row = document.createElement("div");
+        row.className = "schedule-time-row";
+
+        const timeInput = document.createElement("input");
+        timeInput.type = "time";
+        timeInput.className = "schedule-time-input";
+        timeInput.value = timeEntry.time;
+        timeInput.required = true;
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.textContent = "Удалить";
+
+        removeButton.addEventListener("click", () => {
+            if (timesContainer.children.length <= 1) {
+                alert("В расписании должно остаться хотя бы одно время.");
+                return;
+            }
+
+            row.remove();
+        });
+
+        row.append(timeInput, removeButton);
+        timesContainer.append(row);
+    });
+}
 
 addTimeButton.addEventListener("click", () => {
     const row = document.createElement("div");
@@ -1432,23 +1531,47 @@ const endDate = document.getElementById(
             throw new Error("Время приёма не должно повторяться.");
         }
 
-        const schedule = createMedicationSchedule({
-    medicationId,
-    dosage,
-    quantityPerIntake,
-    days,
-    times,
-    startDate,
-    endDate: endDate || null
-});
+const scheduleId = event.target.dataset.scheduleId;
 
-        addMedicationSchedule(appData, schedule);
-        saveNewDataStructure(appData);
+if (scheduleId) {
+    updateMedicationSchedule(appData, {
+        id: scheduleId,
+        medicationId,
+        dosage,
+        quantityPerIntake,
+        days,
+        times,
+        startDate,
+        endDate: endDate || null
+    });
 
-        closeMedicationScheduleForm();
-        renderToday();
+    saveNewDataStructure(appData);
 
-        alert("Расписание успешно создано.");
+    closeMedicationScheduleForm();
+    renderToday();
+    renderSchedule();
+
+    alert("Расписание успешно обновлено.");
+} else {
+    const schedule = createMedicationSchedule({
+        medicationId,
+        dosage,
+        quantityPerIntake,
+        days,
+        times,
+        startDate,
+        endDate: endDate || null
+    });
+
+    addMedicationSchedule(appData, schedule);
+    saveNewDataStructure(appData);
+
+    closeMedicationScheduleForm();
+    renderToday();
+    renderSchedule();
+
+    alert("Расписание успешно создано.");
+}
     } catch (error) {
         alert("Не удалось создать расписание: " + error.message);
     }
@@ -1924,10 +2047,22 @@ const schedules = appData.schedules.filter(schedule => {
             .sort()
             .join(" · ");
 
-        info.append(name, dosage, times);
-        card.append(info);
+info.append(name, dosage, times);
+card.append(info);
 
-        scheduleMedicationList.append(card);
+// Кнопка редактирования расписания
+const editButton = document.createElement("button");
+editButton.type = "button";
+editButton.className = "schedule-edit-button";
+editButton.textContent = "Редактировать";
+
+editButton.addEventListener("click", () => {
+    openMedicationScheduleForm(schedule.id);
+});
+
+card.append(editButton);
+
+scheduleMedicationList.append(card);
     });
 }
 

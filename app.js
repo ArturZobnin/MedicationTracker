@@ -212,6 +212,32 @@ function validateNewDataStructure(data) {
         if (scheduleIds.has(schedule.id)) {
             throw new Error("Обнаружен повторяющийся ID расписания.");
         }
+              // Проверка дат курса лечения
+
+        if (
+            schedule.startDate !== undefined &&
+            !isValidScheduleDate(schedule.startDate)
+        ) {
+            throw new Error(
+                "Некорректная дата начала курса в расписании."
+            );
+        }
+
+        if (
+            schedule.endDate !== undefined &&
+            schedule.endDate !== null &&
+            (
+                !isValidScheduleDate(schedule.endDate) ||
+                (
+                    schedule.startDate !== undefined &&
+                    schedule.endDate < schedule.startDate
+                )
+            )
+        ) {
+            throw new Error(
+                "Некорректная дата окончания курса в расписании."
+            );
+        }
 
         scheduleIds.add(schedule.id);
 
@@ -774,6 +800,25 @@ function createInventoryMedication(options) {
     };
 }
 
+// Проверка даты в формате YYYY-MM-DD
+function isValidScheduleDate(value) {
+    if (
+        typeof value !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(value)
+    ) {
+        return false;
+    }
+
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(year, month - 1, day);
+
+    return (
+        date.getFullYear() === year &&
+        date.getMonth() === month - 1 &&
+        date.getDate() === day
+    );
+}
+
 
 // ================================
 // Создание назначения расписания
@@ -789,12 +834,28 @@ function createMedicationSchedule(options) {
     }
 
     const {
-        medicationId,
-        dosage,
-        quantityPerIntake,
-        times,
-        days
-    } = options;
+    medicationId,
+    dosage,
+    quantityPerIntake,
+    times,
+    days,
+    startDate,
+    endDate = null
+} = options;
+
+  if (!isValidScheduleDate(startDate)) {
+    throw new Error("Укажите корректную дату начала курса.");
+}
+
+if (
+    endDate !== null &&
+    (
+        !isValidScheduleDate(endDate) ||
+        endDate < startDate
+    )
+) {
+    throw new Error("Дата окончания курса не может быть раньше даты начала.");
+}
 
     if (
         typeof medicationId !== "string" ||
@@ -861,16 +922,18 @@ function createMedicationSchedule(options) {
     const now = new Date().toISOString();
 
     return {
-        id: generateId("schedule"),
-        medicationId: medicationId.trim(),
-        dosage: dosage.trim(),
-        quantityPerIntake,
-        times: normalizedTimes,
-        days: normalizedDays.sort((a, b) => a - b),
-        createdAt: now,
-        updatedAt: now,
-        active: true
-    };
+    id: generateId("schedule"),
+    medicationId: medicationId.trim(),
+    dosage: dosage.trim(),
+    quantityPerIntake,
+    times: normalizedTimes,
+    days: normalizedDays.sort((a, b) => a - b),
+    startDate,
+    endDate,
+    createdAt: now,
+    updatedAt: now,
+    active: true
+};
 }
 
 
@@ -1278,6 +1341,22 @@ function getScheduledIntakeEvents(data, date) {
         !schedule ||
         typeof schedule !== "object" ||
         schedule.active !== true
+    ) {
+        continue;
+    }
+
+          // Проверка периода курса лечения
+
+    if (
+        schedule.startDate &&
+        dateKey < schedule.startDate
+    ) {
+        continue;
+    }
+
+    if (
+        schedule.endDate &&
+        dateKey > schedule.endDate
     ) {
         continue;
     }
@@ -2112,6 +2191,14 @@ if (
     schedule.dosage !== event.dosage ||
     schedule.quantityPerIntake !== event.quantityPerIntake ||
     !schedule.days.includes(getWeekdayNumber(eventDate)) ||
+    (
+        schedule.startDate &&
+        event.date < schedule.startDate
+    ) ||
+    (
+        schedule.endDate &&
+        event.date > schedule.endDate
+    ) ||
     event.id !== `${schedule.id}:${event.timeId}:${event.date}`
 ) {
     throw new Error(

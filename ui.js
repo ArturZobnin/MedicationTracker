@@ -491,10 +491,30 @@ function openMedicationScheduleForm() {
                 required
             >
 
-            <div id="scheduleQuantityUnit"></div>
+                       <div id="scheduleQuantityUnit"></div>
 
+            <div class="schedule-course-dates">
 
-<label>Дни приёма</label>
+                <label for="scheduleStartDate">
+                    Дата начала курса
+                </label>
+                <input
+                    id="scheduleStartDate"
+                    type="date"
+                    required
+                >
+
+                <label for="scheduleEndDate">
+                    Дата окончания курса (необязательно)
+                </label>
+                <input
+                    id="scheduleEndDate"
+                    type="date"
+                >
+
+            </div>
+
+            <label>Дни приёма</label>
 
 <div class="days-selector">
 
@@ -562,6 +582,38 @@ function openMedicationScheduleForm() {
 
         </form>
     `;
+
+    // Настройка дат курса лечения
+
+    const startDateInput = document.getElementById(
+        "scheduleStartDate"
+    );
+
+    const endDateInput = document.getElementById(
+        "scheduleEndDate"
+    );
+
+    const today = new Date();
+
+    const localToday = [
+        today.getFullYear(),
+        String(today.getMonth() + 1).padStart(2, "0"),
+        String(today.getDate()).padStart(2, "0")
+    ].join("-");
+
+    startDateInput.value = localToday;
+    endDateInput.min = localToday;
+
+    startDateInput.addEventListener("change", () => {
+        endDateInput.min = startDateInput.value;
+
+        if (
+            endDateInput.value &&
+            endDateInput.value < startDateInput.value
+        ) {
+            endDateInput.value = "";
+        }
+    });
 
     const medicationSelect = document.getElementById(
         "scheduleMedicationId"
@@ -1335,6 +1387,14 @@ medicationScheduleFormContent.addEventListener("submit", event => {
             time: input.value
         }));
 
+      const startDate = document.getElementById(
+    "scheduleStartDate"
+).value;
+
+const endDate = document.getElementById(
+    "scheduleEndDate"
+).value;
+
         if (!dosage) {
             throw new Error("Укажи дозировку.");
         }
@@ -1373,12 +1433,14 @@ medicationScheduleFormContent.addEventListener("submit", event => {
         }
 
         const schedule = createMedicationSchedule({
-            medicationId,
-            dosage,
-            quantityPerIntake,
-            days,
-            times
-        });
+    medicationId,
+    dosage,
+    quantityPerIntake,
+    days,
+    times,
+    startDate,
+    endDate: endDate || null
+});
 
         addMedicationSchedule(appData, schedule);
         saveNewDataStructure(appData);
@@ -1782,14 +1844,41 @@ function renderSchedule() {
     // Обновляем недельный календарь
     renderScheduleWeek();
 
-    // Определяем день недели выбранной даты
-    const selectedWeekday = getWeekdayNumber(selectedScheduleDate);
+// Определяем день недели выбранной даты
+const selectedWeekday = getWeekdayNumber(selectedScheduleDate);
 
-    const schedules = appData.schedules.filter(
-        schedule =>
-            schedule.active &&
-            schedule.days.includes(selectedWeekday)
-    );
+// Дата в локальном формате YYYY-MM-DD
+const selectedDateKey = [
+    selectedScheduleDate.getFullYear(),
+    String(selectedScheduleDate.getMonth() + 1).padStart(2, "0"),
+    String(selectedScheduleDate.getDate()).padStart(2, "0")
+].join("-");
+
+// Отбираем расписания с учётом периода курса
+const schedules = appData.schedules.filter(schedule => {
+    if (
+        !schedule.active ||
+        !schedule.days.includes(selectedWeekday)
+    ) {
+        return false;
+    }
+
+    if (
+        schedule.startDate &&
+        selectedDateKey < schedule.startDate
+    ) {
+        return false;
+    }
+
+    if (
+        schedule.endDate &&
+        selectedDateKey > schedule.endDate
+    ) {
+        return false;
+    }
+
+    return true;
+});
 
     const activeSchedules = schedules.filter(schedule => {
         const medication = appData.inventory.find(

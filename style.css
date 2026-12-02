@@ -1193,13 +1193,13 @@
 }
 
 .stock-sections-viewport {
-    position: relative;
     width: 100%;
     min-width: 0;
     overflow: hidden;
+  transition: height 0.25s ease;
     touch-action: pan-y;
-    transition: height 0.25s ease;
 }
+
 
 .stock-sections-track {
     display: flex;
@@ -1222,9 +1222,120 @@
     padding-right: 6px;
 }
 
+/* Переключатель разделов склада */
 
+.stock-tabs {
+    display: flex;
+    width: 100%;
+    gap: 6px;
+    padding: 5px;
+    margin-bottom: 16px;
+    background: #e9efeb;
+    border-radius: 14px;
+    box-sizing: border-box;
+}
 
+.stock-tab {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 6px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: #64736a;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.2s ease;
+}
 
+.stock-tab.active {
+    background: #ffffff;
+    color: #263d30;
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
 
+/* Поиск препаратов в разделах склада */
 
-position: relative;
+.stock-search {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    box-sizing: border-box;
+
+    margin: 0 0 14px;
+    padding: 0 15px;
+
+    border: 1px solid #dfe7e1;
+    border-radius: 13px;
+
+    background: #f8faf8;
+    color: #1d2922;
+
+    font-family: inherit;
+    font-size: 15px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        background 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.stock-search::placeholder {
+    color: #929e95;
+}
+
+.stock-search:focus {
+    border-color: #287345;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(40, 115, 69, 0.10);
+}
+
+/* Поле поиска с кнопкой очистки */
+
+.stock-search-wrapper {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+.stock-search-wrapper .stock-search {
+    padding-right: 44px;
+    margin-bottom: 14px;
+}
+
+.stock-search-clear {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+
+    display: none;
+    align-items: center;
+    justify-content: center;
+
+    width: 28px;
+    height: 28px;
+    padding: 0;
+
+    border: none;
+    border-radius: 50%;
+
+    background: #e9efeb;
+    color: #64736a;
+
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.stock-search-wrapper.has-value .stock-search-clear {
+    display: flex;
+}

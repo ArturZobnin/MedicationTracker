@@ -19,6 +19,54 @@
 
   const inventoryHistoryList = document.getElementById("inventoryHistoryList");
 
+  // Поля поиска в разделах склада
+const inventorySearchInput =
+    document.getElementById("inventorySearch");
+
+const archiveSearchInput =
+    document.getElementById("archiveSearch");
+
+const inventoryHistorySearchInput =
+    document.getElementById("inventoryHistorySearch");
+
+// Получение поискового запроса
+function getStockSearchValue(input) {
+    return input.value.trim().toLocaleLowerCase("ru");
+}
+
+// Обновление состояния крестика
+function updateStockSearchClear(input) {
+    const wrapper = input.closest(".stock-search-wrapper");
+
+    wrapper.classList.toggle(
+        "has-value",
+        input.value.length > 0
+    );
+}
+
+// Подключение поиска и очистки
+[
+    inventorySearchInput,
+    archiveSearchInput,
+    inventoryHistorySearchInput
+].forEach(input => {
+    input.addEventListener("input", () => {
+        updateStockSearchClear(input);
+        renderInventory();
+    });
+
+    const clearButton = document.querySelector(
+        `[data-search-clear="${input.id}"]`
+    );
+
+    clearButton.addEventListener("click", () => {
+        input.value = "";
+        updateStockSearchClear(input);
+        renderInventory();
+        input.focus();
+    });
+});
+
   const todayMedicationList = document.getElementById("todayMedicationList");
 
   const scheduleMedicationList = document.getElementById("scheduleMedicationList");
@@ -305,15 +353,36 @@ function createArchivedInventoryCard(medication) {
   function renderInventoryHistory() {
     inventoryHistoryList.replaceChildren();
 
-    const operations = [...appData.inventoryHistory].sort(
+    const historyQuery = getStockSearchValue(
+    inventoryHistorySearchInput
+);
+
+const operations = [...appData.inventoryHistory]
+    .sort(
         (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
-    );
+    )
+    .filter(operation => {
+        if (!historyQuery) return true;
+
+        const medication = appData.inventory.find(
+            item => item.id === operation.medicationId
+        );
+
+        const medicationName = medication
+            ? medication.name
+            : "Препарат удалён";
+
+        return medicationName
+            .toLocaleLowerCase("ru")
+            .includes(historyQuery);
+    });
 
     if (operations.length === 0) {
         const emptyMessage = document.createElement("div");
         emptyMessage.className = "placeholder-card";
-        emptyMessage.textContent = "История операций пока пуста.";
-
+        emptyMessage.textContent = historyQuery
+    ? "По вашему запросу ничего не найдено."
+    : "История операций пока пуста.";
         inventoryHistoryList.append(emptyMessage);
         return;
     }
@@ -327,16 +396,27 @@ function createArchivedInventoryCard(medication) {
 
     // Отображение списка складских препаратов
     function renderInventory() {
-    const medications = getActiveInventoryMedications(appData);
-    const archivedMedications = getArchivedInventoryMedications(appData);
+    const inventoryQuery = getStockSearchValue(inventorySearchInput);
+const archiveQuery = getStockSearchValue(archiveSearchInput);
 
+const medications = getActiveInventoryMedications(appData)
+    .filter(medication =>
+        medication.name.toLocaleLowerCase("ru").includes(inventoryQuery)
+    );
+
+const archivedMedications = getArchivedInventoryMedications(appData)
+    .filter(medication =>
+        medication.name.toLocaleLowerCase("ru").includes(archiveQuery)
+    );
     inventoryMedicationList.replaceChildren();
     archivedMedicationList.replaceChildren();
 
     if (medications.length === 0) {
         const emptyMessage = document.createElement("div");
         emptyMessage.className = "placeholder-card";
-        emptyMessage.textContent = "Склад пока пуст. Добавьте первый препарат.";
+        emptyMessage.textContent = inventoryQuery
+    ? "Препараты не найдены."
+    : "Склад пока пуст. Добавьте первый препарат.";
         inventoryMedicationList.append(emptyMessage);
     } else {
         medications.forEach(medication => {
@@ -349,7 +429,9 @@ function createArchivedInventoryCard(medication) {
     if (archivedMedications.length === 0) {
         const emptyMessage = document.createElement("div");
         emptyMessage.className = "placeholder-card";
-        emptyMessage.textContent = "Архив пуст.";
+        emptyMessage.textContent = archiveQuery
+    ? "Препараты не найдены."
+    : "Архив пуст.";
         archivedMedicationList.append(emptyMessage);
     } else {
         archivedMedications.forEach(medication => {
@@ -1564,6 +1646,8 @@ const stockSectionsViewport =
 const stockSectionsTrack =
     document.getElementById("stockSectionsTrack");
 
+  const stockTabs = document.querySelectorAll(".stock-tab");
+
 let stockActivePanel = 0;
 
 let stockTouchStartX = 0;
@@ -1575,9 +1659,23 @@ let stockIsHorizontalSwipe = false;
 
 const stockSwipeThreshold = 60;
 
+  stockTabs.forEach(tab => {
+    tab.addEventListener("click", () => {
+        stockActivePanel = Number(tab.dataset.stockPanel);
+        updateStockPanel();
+    });
+});
+
 function updateStockPanel() {
     stockSectionsTrack.style.transform =
         `translateX(-${stockActivePanel * 33.333333}%)`;
+
+      stockTabs.forEach((tab, index) => {
+        tab.classList.toggle(
+            "active",
+            index === stockActivePanel
+        );
+    });
 
     const activePanel =
         stockSectionsTrack.children[stockActivePanel];

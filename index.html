@@ -117,7 +117,33 @@
 <section id="stockPage" class="page">
 
 
-  <div class="stock-sections">
+<div class="stock-sections">
+
+    <div class="stock-tabs">
+        <button
+            type="button"
+            class="stock-tab active"
+            data-stock-panel="0"
+        >
+            Склад
+        </button>
+
+        <button
+            type="button"
+            class="stock-tab"
+            data-stock-panel="1"
+        >
+            Архив
+        </button>
+
+        <button
+            type="button"
+            class="stock-tab"
+            data-stock-panel="2"
+        >
+            Журнал
+        </button>
+    </div>
 
     <div class="stock-sections-viewport">
         <div id="stockSectionsTrack" class="stock-sections-track">
@@ -153,7 +179,24 @@
 
         </div>
 
-        <div id="inventoryMedicationList"></div>
+        <div class="stock-search-wrapper">
+    <input
+        type="text"
+        id="inventorySearch"
+        class="stock-search"
+        placeholder="Поиск препарата..."
+        autocomplete="off"
+    >
+
+    <button
+        type="button"
+        class="stock-search-clear"
+        data-search-clear="inventorySearch"
+        aria-label="Очистить поиск"
+    >×</button>
+</div>
+
+<div id="inventoryMedicationList"></div>
 
     </div>
 
@@ -163,7 +206,24 @@
             <h3 class="section-title">Архив препаратов</h3>
         </div>
 
-        <div id="archivedMedicationList"></div>
+        <div class="stock-search-wrapper">
+    <input
+        type="text"
+        id="archiveSearch"
+        class="stock-search"
+        placeholder="Поиск в архиве..."
+        autocomplete="off"
+    >
+
+    <button
+        type="button"
+        class="stock-search-clear"
+        data-search-clear="archiveSearch"
+        aria-label="Очистить поиск"
+    >×</button>
+</div>
+
+<div id="archivedMedicationList"></div>
 
     </div>
 
@@ -173,7 +233,24 @@
             <h3 class="section-title">Журнал складских операций</h3>
         </div>
 
-        <div id="inventoryHistoryList"></div>
+        <div class="stock-search-wrapper">
+    <input
+        type="text"
+        id="inventoryHistorySearch"
+        class="stock-search"
+        placeholder="Поиск в журнале..."
+        autocomplete="off"
+    >
+
+    <button
+        type="button"
+        class="stock-search-clear"
+        data-search-clear="inventoryHistorySearch"
+        aria-label="Очистить поиск"
+    >×</button>
+</div>
+
+<div id="inventoryHistoryList"></div>
 
     </div>
                   </div>

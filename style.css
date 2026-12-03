@@ -1388,3 +1388,139 @@
     outline: 3px solid rgba(40, 115, 69, 0.2);
     outline-offset: 2px;
 }
+
+
+/* =========================================
+   Единое оформление складских форм
+   ========================================= */
+
+#replenishmentForm,
+#adjustmentForm,
+#editInventoryMedicationForm {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+/* Подписи полей */
+
+#replenishmentForm label,
+#adjustmentForm label,
+#editInventoryMedicationForm label {
+    display: block;
+    margin: 10px 0 2px;
+
+    color: #435449;
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: 0.1px;
+}
+
+/* Поля ввода и списки */
+
+#replenishmentForm input,
+#replenishmentForm select,
+#adjustmentForm input,
+#adjustmentForm select,
+#editInventoryMedicationForm input,
+#editInventoryMedicationForm select {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    box-sizing: border-box;
+
+    padding: 0 14px;
+
+    border: 1px solid #dce7df;
+    border-radius: 12px;
+
+    background: #f8faf8;
+    color: #263b2d;
+
+    font-family: inherit;
+    font-size: 15px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        background 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+/* Фокус */
+
+#replenishmentForm input:focus,
+#replenishmentForm select:focus,
+#adjustmentForm input:focus,
+#adjustmentForm select:focus,
+#editInventoryMedicationForm input:focus,
+#editInventoryMedicationForm select:focus {
+    border-color: #70a985;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(40, 115, 69, 0.10);
+}
+
+/* Поля с названием препарата */
+
+#replenishmentForm input[readonly],
+#adjustmentForm input[readonly] {
+    background: #edf3ee;
+    color: #607466;
+    border-color: #e0e9e2;
+}
+
+/* Кнопки сохранения */
+
+#replenishmentForm .save-button,
+#adjustmentForm .save-button,
+#editInventoryMedicationForm .save-button {
+    width: 100%;
+    min-height: 50px;
+
+    margin-top: 16px;
+    padding: 12px 16px;
+
+    border: none;
+    border-radius: 14px;
+
+    background: #287345;
+    color: #ffffff;
+
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        transform 0.15s ease;
+}
+
+#replenishmentForm .save-button:active,
+#adjustmentForm .save-button:active,
+#editInventoryMedicationForm .save-button:active {
+    background: #205c38;
+    transform: scale(0.98);
+}
+
+#replenishmentForm .save-button:focus-visible,
+#adjustmentForm .save-button:focus-visible,
+#editInventoryMedicationForm .save-button:focus-visible {
+    outline: 3px solid rgba(40, 115, 69, 0.2);
+    outline-offset: 3px;
+}
+
+/* Адаптация для узких экранов */
+
+@media (max-width: 380px) {
+    #replenishmentForm input,
+    #replenishmentForm select,
+    #adjustmentForm input,
+    #adjustmentForm select,
+    #editInventoryMedicationForm input,
+    #editInventoryMedicationForm select {
+        font-size: 14px;
+    }
+}

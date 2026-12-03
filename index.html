@@ -44,7 +44,6 @@
     <h2 class="section-title">Сегодня</h2>
 </div>
 
-        <div id="medicationList" hidden></div>
         <div id="todayMedicationList"></div>
 
     </section>
@@ -325,129 +324,6 @@
         </div>
 
     </section>
-
-  <!-- Форма добавления / редактирования лекарства -->
-<div id="medicationModal" class="modal">
-
-    <div class="modal-content">
-
-        <div class="modal-header">
-
-            <h2 id="modalTitle">Новое лекарство</h2>
-
-            <button
-                class="close-button"
-                onclick="closeMedicationForm()"
-            >
-                ×
-            </button>
-
-        </div>
-
-        <form id="medicationForm">
-
-            <input
-                type="hidden"
-                id="medicationId"
-            >
-
-            <label for="medicationName">
-                Название препарата
-            </label>
-
-            <input
-                type="text"
-                id="medicationName"
-                placeholder="Например, Энтерол"
-                required
-            >
-
-            <label for="medicationDosage">
-                Дозировка
-            </label>
-
-            <input
-                type="text"
-                id="medicationDosage"
-                placeholder="Например, 2 капсулы"
-                required
-            >
-
-<label for="medicationTime">Время приёма</label>
-
-<input
-    type="time"
-    id="medicationTime"
-    required
->
-
-<label>Дни приёма</label>
-
-<div class="days-selector">
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="1">
-        <span>Пн</span>
-    </label>
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="2">
-        <span>Вт</span>
-    </label>
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="3">
-        <span>Ср</span>
-    </label>
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="4">
-        <span>Чт</span>
-    </label>
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="5">
-        <span>Пт</span>
-    </label>
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="6">
-        <span>Сб</span>
-    </label>
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="7">
-        <span>Вс</span>
-    </label>
-
-</div>
-
-          <label for="medicationStartDate">
-    Дата начала курса
-</label>
-
-<input
-    type="date"
-    id="medicationStartDate"
->
-
-<label for="medicationEndDate">
-    Дата окончания курса (необязательно)
-</label>
-
-<input
-    type="date"
-    id="medicationEndDate"
->
-
-<button type="submit" class="save-button">Сохранить</button>
-
-        </form>
-
-    </div>
-
-</div>
-
   
 <!-- Форма добавления препарата на склад -->
 <div id="inventoryMedicationModal" class="modal">

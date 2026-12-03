@@ -2062,6 +2062,40 @@ editButton.addEventListener("click", () => {
 
 card.append(editButton);
 
+// Кнопка удаления расписания
+const deleteButton = document.createElement("button");
+deleteButton.type = "button";
+deleteButton.className = "schedule-delete-button";
+deleteButton.textContent = "Удалить";
+
+deleteButton.addEventListener("click", () => {
+    const confirmed = confirm(
+        `Удалить расписание препарата «${medication.name}»?`
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        deleteMedicationSchedule(appData, schedule.id);
+
+        saveNewDataStructure(appData);
+
+        renderToday();
+        renderSchedule();
+
+        alert("Расписание успешно удалено.");
+    } catch (error) {
+        alert(
+            "Не удалось удалить расписание: " +
+            error.message
+        );
+    }
+});
+
+card.append(deleteButton);
+
 scheduleMedicationList.append(card);
     });
 }

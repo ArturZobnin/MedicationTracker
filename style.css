@@ -1390,6 +1390,50 @@
 }
 
 
+/* Кнопка удаления расписания */
+
+.schedule-delete-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    align-self: center;
+
+    min-height: 38px;
+    padding: 0 13px;
+
+    border: 1px solid #f0d8d8;
+    border-radius: 11px;
+
+    background: #fff5f5;
+    color: #c05252;
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 650;
+
+    white-space: nowrap;
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.15s ease;
+}
+
+.schedule-delete-button:active {
+    background: #fbe5e5;
+    border-color: #e8c1c1;
+    transform: scale(0.96);
+}
+
+.schedule-delete-button:focus-visible {
+    outline: 3px solid rgba(192, 82, 82, 0.2);
+    outline-offset: 2px;
+}
+
+
+
 /* =========================================
    Единое оформление складских форм
    ========================================= */

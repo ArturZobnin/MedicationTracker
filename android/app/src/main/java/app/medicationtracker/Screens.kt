@@ -219,8 +219,10 @@ internal fun ScheduleList(data: TrackerData, update: Update): LazyListScope.() -
     var edit by remember { mutableStateOf<Schedule?>(null) }
     var remove by remember { mutableStateOf<Schedule?>(null) }
     val activeMedications = data.inventory.filterNot { it.archived }
-    val names = remember(activeMedications) { activeMedications.associate { it.id to it.name } }
-    val schedules = data.schedules.filter { it.active }
+    val names = remember(data.inventory) { data.inventory.associate { it.id to it.name } }
+    val archivedIds = data.inventory.filter { it.archived }.map { it.id }.toSet()
+    val schedules = data.schedules.filter { it.deletedAt == null }
+    val today = LocalDate.now().toString()
     val query = search.trim()
     val matching = remember(schedules, names, query) {
         schedules.filter { names[it.medicationId].orEmpty().contains(query, ignoreCase = true) }
@@ -242,11 +244,19 @@ internal fun ScheduleList(data: TrackerData, update: Update): LazyListScope.() -
         items(matching, key = { it.id }) { schedule -> SheetCard {
             val name = names[schedule.medicationId].orEmpty()
             Text(name, style = MaterialTheme.typography.titleMedium)
+            Hint(when {
+                schedule.endDate != null && schedule.endDate < today -> "Завершено"
+                !schedule.active -> "Отключено"
+                schedule.startDate > today -> "Запланировано"
+                else -> "Действует"
+            })
             Hint("${schedule.dosage} · ${schedule.times.joinToString { it.time }}")
             Hint(schedule.days.joinToString { weekdays[it - 1] })
             Hint("${schedule.startDate} — ${schedule.endDate ?: "без окончания"}")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { edit = schedule }) { Text("Изменить") }
+                if (schedule.medicationId !in archivedIds) {
+                    OutlinedButton(onClick = { edit = schedule }) { Text("Изменить") }
+                }
                 TextButton(onClick = { remove = schedule }) { Text("Удалить") }
             }
         }

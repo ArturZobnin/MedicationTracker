@@ -2,6 +2,7 @@ package app.medicationtracker
 
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonParser
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -84,7 +85,11 @@ object Backup {
         }
     }
 
-    fun encode(data: TrackerData): String = json.toJson(data)
+    fun encode(data: TrackerData): String {
+        val snapshot = json.toJsonTree(data).asJsonObject
+        if (data.preferences == null) snapshot.remove("preferences")
+        return json.toJson(snapshot)
+    }
 }
 
 object Tracker {
@@ -217,18 +222,29 @@ object Tracker {
     fun newMedication(name: String, form: String, mode: String, unit: String, threshold: Double): Medication =
         Medication(newId("medication"), name.trim(), form, mode, 0.0, unit.trim(), threshold, now(), now())
 
-    fun toggleArchive(data: TrackerData, id: String): TrackerData {
+    fun toggleArchive(data: TrackerData, id: String, today: LocalDate = LocalDate.now()): TrackerData {
         val item = data.inventory.first { it.id == id }
         if (item.archived) return data.copy(inventory = data.inventory.map {
             if (it.id == id) it.copy(archived = false, archivedAt = null, updatedAt = now()) else it
         })
-        require(data.schedules.none { it.medicationId == id && it.active }) { "Сначала удалите активные расписания этого препарата." }
+        val date = today.toString()
+        val activeSchedules = data.schedules.filter { it.medicationId == id && it.active }
+        require(activeSchedules.all { it.endDate != null && it.endDate < date }) {
+            "Сначала отключите действующие и будущие расписания этого препарата."
+        }
         val hasHistory = data.schedules.any { it.medicationId == id } ||
             data.inventoryHistory.any { it.medicationId == id } ||
             data.medicationHistory.values.any { records -> records.any { it.medicationId == id } }
-        return data.copy(inventory = if (!hasHistory) data.inventory.filterNot { it.id == id } else data.inventory.map {
-            if (it.id == id) it.copy(archived = true, archivedAt = now(), updatedAt = now()) else it
-        })
+        val timestamp = now()
+        val endedIds = activeSchedules.map { it.id }.toSet()
+        return data.copy(
+            inventory = if (!hasHistory) data.inventory.filterNot { it.id == id } else data.inventory.map {
+                if (it.id == id) it.copy(archived = true, archivedAt = timestamp, updatedAt = timestamp) else it
+            },
+            schedules = data.schedules.map {
+                if (it.id in endedIds) it.copy(active = false, updatedAt = timestamp) else it
+            }
+        )
     }
 
     fun saveSchedule(data: TrackerData, existing: Schedule?, medicationId: String, dosage: String,
@@ -260,8 +276,9 @@ object Tracker {
             "intake_undo" -> if (medication.trackingMode == "usage") 0.0 else operation.quantity
             else -> error("Неизвестная складская операция.")
         }
-        val nextQuantity = medication.quantity + delta
-        require(nextQuantity >= 0 && nextQuantity.isFinite()) { "Недостаточно препарата на складе." }
+        val balance = BigDecimal.valueOf(medication.quantity).add(BigDecimal.valueOf(delta))
+        val nextQuantity = balance.toDouble()
+        require(balance.signum() >= 0 && nextQuantity.isFinite()) { "Недостаточно препарата на складе." }
         return data.copy(inventory = data.inventory.map {
             if (it.id == medication.id) it.copy(quantity = nextQuantity, updatedAt = now()) else it
         }, inventoryHistory = data.inventoryHistory + operation)

@@ -4,6 +4,8 @@
 
 ## Сборка
 
+Для запуска регрессионных тестов выполните `gradlew.bat :app:testDebugUnitTest` в Windows или `./gradlew :app:testDebugUnitTest` в Linux и macOS. GitHub Actions проверяет тесты, Android Lint и debug-сборку.
+
 Откройте папку `android` в Android Studio. Для сборки из терминала настройте JDK 17 или новее и Android SDK 35. Выполните `gradlew.bat :app:assembleDebug` в Windows или `./gradlew :app:assembleDebug` в Linux и macOS. Устанавливаемый APK появится в `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Перенос данных

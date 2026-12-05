@@ -6,7 +6,14 @@
 
 Для запуска регрессионных тестов выполните `gradlew.bat :app:testDebugUnitTest` в Windows или `./gradlew :app:testDebugUnitTest` в Linux и macOS. GitHub Actions проверяет тесты, Android Lint и debug-сборку.
 
-Откройте папку `android` в Android Studio. Для сборки из терминала настройте JDK 17 или новее и Android SDK 35. Выполните `gradlew.bat :app:assembleDebug` в Windows или `./gradlew :app:assembleDebug` в Linux и macOS. Устанавливаемый APK появится в `app/build/outputs/apk/debug/app-debug.apk`.
+Откройте папку `android` в Android Studio. Для сборки из терминала настройте JDK 17 или новее и Android SDK 36. Выполните `gradlew.bat :app:assembleDebug` в Windows или `./gradlew :app:assembleDebug` в Linux и macOS. Устанавливаемый APK появится в `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Подготовка выпуска
+
+- `gradlew.bat :app:bundleRelease` собирает неподписанный AAB в `app/build/outputs/bundle/release/`. Его можно использовать для локальной проверки упаковки.
+- Для загрузки в Google Play проверьте доступность `app.medicationtracker` в Play Console, настройте Play App Signing и подпишите AAB ключом загрузки. Храните ключ и пароли вне репозитория.
+- При переходе с отладочного APK на сборку с другой подписью сначала экспортируйте JSON и убедитесь, что он сохранился вне приложения. Установка поверх APK с другой подписью невозможна. После установки релизной сборки импортируйте JSON в пустую базу.
+- Перед загрузкой проверьте запуск, обновление, уведомления и восстановление JSON на поддерживаемых устройствах. Для публикации подготовьте политику конфиденциальности, Data Safety, Health Apps Declaration и данные нужного трека тестирования.
 
 ## Перенос данных
 

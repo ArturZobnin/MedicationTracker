@@ -7,13 +7,13 @@ plugins {
 
 android {
     namespace = "app.medicationtracker"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "app.medicationtracker"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 8
-        versionName = "1.0.7"
+        targetSdk = 36
+        versionCode = 9
+        versionName = "1.0.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }

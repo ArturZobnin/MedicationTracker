@@ -1,9 +1,211 @@
 
-(() => {
+(async () => {
     "use strict";
 
-    // Загружаем новую структуру данных приложения
-    let appData = loadNewDataStructure();
+    const storage = await openMedicationStorage();
+    let appData = storage.data;
+    let saving = false;
+    const getPreferences = () => appData.preferences ?? DEFAULT_MEDICATION_PREFERENCES;
+
+    async function commitChange(change, options) {
+        if (saving) {
+            throw new Error("Дождитесь завершения сохранения.");
+        }
+
+        saving = true;
+        try {
+            const nextData = structuredClone(appData);
+            const result = change(nextData);
+            await storage.save(nextData, options);
+            appData = nextData;
+            return result;
+        } finally {
+            saving = false;
+        }
+    }
+
+    const dataImportForm = document.getElementById("dataImportForm");
+    const dataImportFile = document.getElementById("dataImportFile");
+    const dataImportStatus = document.getElementById("dataImportStatus");
+    const dataImportButton = dataImportForm.querySelector('button[type="submit"]');
+    const clearDatabaseButton = document.getElementById("clearDatabaseButton");
+    const clearDatabaseStatus = document.getElementById("clearDatabaseStatus");
+    const exportDataButton = document.getElementById("exportDataButton");
+    const dataExportStatus = document.getElementById("dataExportStatus");
+    const preferencesForm = document.getElementById("preferencesForm");
+    const preferencesStatus = document.getElementById("preferencesStatus");
+    const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+    const checkedReminders = new Set();
+    let checkedReminderDay;
+    let reminderRegistration;
+    let reminderCheckRunning = false;
+    let reminderTimer;
+
+    function showSettingsStatus(element, message) {
+        element.textContent = message;
+        element.hidden = !message;
+    }
+
+    function applyTheme() {
+        const theme = getPreferences().theme;
+        const dark = theme === "dark" || (theme === "system" && systemTheme.matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.querySelector('meta[name="theme-color"]').content = dark ? "#151d18" : "#f4f7f5";
+    }
+
+    function applyPreferences() {
+        const preferences = getPreferences();
+        const fields = preferencesForm.elements;
+        fields.theme.value = preferences.theme;
+        fields.startPage.value = preferences.startPage;
+        fields.historyDate.value = preferences.historyDate;
+        fields.stockThreshold.value = preferences.stockThreshold;
+        fields.remindersEnabled.checked = preferences.remindersEnabled;
+        fields.reminderLead.value = preferences.reminderLead;
+        applyTheme();
+        clearInterval(reminderTimer);
+        checkedReminders.clear();
+        if (preferences.remindersEnabled && window.Notification?.permission === "granted") {
+            reminderTimer = setInterval(checkReminders, 15000);
+            void checkReminders();
+        } else if (preferences.remindersEnabled) {
+            showSettingsStatus(preferencesStatus, "Сохраните настройки, чтобы разрешить уведомления в этом браузере.");
+        }
+    }
+
+    systemTheme.addEventListener("change", applyTheme);
+
+    preferencesForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const fields = preferencesForm.elements;
+        const button = preferencesForm.querySelector('button[type="submit"]');
+        const preferences = {
+            theme: fields.theme.value,
+            startPage: fields.startPage.value,
+            historyDate: fields.historyDate.value,
+            stockThreshold: fields.stockThreshold.valueAsNumber,
+            remindersEnabled: fields.remindersEnabled.checked,
+            reminderLead: fields.reminderLead.valueAsNumber
+        };
+        button.disabled = true;
+        try {
+            validateMedicationPreferences(preferences);
+            let message = "Настройки сохранены.";
+            if (preferences.remindersEnabled) {
+                let permission;
+                if (window.Notification && navigator.serviceWorker) {
+                    permission = Notification.permission === "default"
+                        ? await Notification.requestPermission()
+                        : Notification.permission;
+                }
+                if (permission !== "granted") {
+                    preferences.remindersEnabled = false;
+                    message += " Уведомления выключены. Разрешите их в настройках браузера.";
+                } else {
+                    await getReminderRegistration();
+                }
+            }
+            const historyChanged = preferences.historyDate !== getPreferences().historyDate;
+            await commitChange(data => { data.preferences = preferences; });
+            if (historyChanged) historyDate.value = "";
+            applyPreferences();
+            showSettingsStatus(preferencesStatus, message);
+        } catch (error) {
+            showSettingsStatus(preferencesStatus, "Не удалось сохранить настройки. " + error.message);
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    exportDataButton.addEventListener("click", async () => {
+        exportDataButton.disabled = true;
+        try {
+            const data = await storage.read();
+            const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `medication-tracker-${localDateKey(new Date())}.json`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showSettingsStatus(dataExportStatus, "Резервная копия подготовлена.");
+        } catch (error) {
+            showSettingsStatus(dataExportStatus, "Не удалось скачать копию. " + error.message);
+        } finally {
+            exportDataButton.disabled = false;
+        }
+    });
+
+    clearDatabaseButton.addEventListener("click", async () => {
+        const confirmed = confirm(
+            "Удалить из SQLite все препараты, расписания, историю приёмов, " +
+            "складские операции и архив старых данных? Это действие нельзя отменить."
+        );
+        if (!confirmed) return;
+
+        clearDatabaseButton.disabled = true;
+        showSettingsStatus(clearDatabaseStatus, "Очистка базы…");
+        try {
+            await commitChange(data => Object.assign(data, createNewDataStructure()), { clearLegacy: true });
+            renderInventory();
+            renderToday();
+            renderSchedule();
+            clearDatabaseStatus.textContent = "База SQLite очищена.";
+            showSettingsStatus(dataImportStatus, "");
+        } catch (error) {
+            clearDatabaseStatus.textContent = "Не удалось очистить базу. " + error.message;
+        } finally {
+            clearDatabaseButton.disabled = false;
+        }
+    });
+
+    dataImportForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const file = dataImportFile.files[0];
+        if (!file) return;
+
+        dataImportButton.disabled = true;
+        showSettingsStatus(dataImportStatus, "Импорт данных…");
+        try {
+            let imported;
+            try {
+                imported = JSON.parse(await file.text());
+                const exportedSnapshot = imported?.data?.medicationAppDataV2;
+                if (typeof exportedSnapshot === "string") {
+                    imported = JSON.parse(exportedSnapshot);
+                }
+            } catch (error) {
+                if (!(error instanceof SyntaxError)) throw error;
+                throw new Error("Файл содержит некорректный JSON.");
+            }
+
+            validateNewDataStructure(imported);
+            await commitChange(data => {
+                if (data.inventory.length || data.schedules.length ||
+                    Object.keys(data.medicationHistory).length || data.inventoryHistory.length) {
+                    throw new Error("В базе уже есть записи. Импорт доступен для пустой базы.");
+                }
+                data.inventory = imported.inventory;
+                data.schedules = imported.schedules;
+                data.medicationHistory = imported.medicationHistory;
+                data.inventoryHistory = imported.inventoryHistory;
+                if (imported.preferences) data.preferences = imported.preferences;
+            });
+
+            if (imported.preferences) {
+                historyDate.value = "";
+                applyPreferences();
+            }
+            renderInventory();
+            renderToday();
+            renderSchedule();
+            dataImportForm.reset();
+            dataImportStatus.textContent = "Данные импортированы в SQLite.";
+        } catch (error) {
+            dataImportStatus.textContent = "Не удалось импортировать данные. " + error.message;
+        } finally {
+            dataImportButton.disabled = false;
+        }
+    });
 
     // Элементы сводки склада
     const stockTotal = document.getElementById("stockTotal");
@@ -254,7 +456,7 @@ const archiveButton = document.createElement("button");
 archiveButton.type = "button";
 archiveButton.textContent = "В архив";
 
-archiveButton.addEventListener("click", () => {
+archiveButton.addEventListener("click", async () => {
     const confirmed = confirm(
         `Убрать препарат "${medication.name}" со склада? Если у него есть история или связанные расписания, он будет архивирован. Иначе будет удалён.`
     );
@@ -264,12 +466,10 @@ archiveButton.addEventListener("click", () => {
     }
 
     try {
-        const result = deleteInventoryMedication(
-            appData,
+        const result = await commitChange(data => deleteInventoryMedication(
+            data,
             medication.id
-        );
-
-        saveNewDataStructure(appData);
+        ));
         renderInventory();
 
         if (result.action === "archived") {
@@ -325,7 +525,7 @@ function createArchivedInventoryCard(medication) {
     restoreButton.type = "button";
     restoreButton.textContent = "Восстановить";
 
-    restoreButton.addEventListener("click", () => {
+    restoreButton.addEventListener("click", async () => {
         const confirmed = confirm(
             `Восстановить препарат "${medication.name}"?`
         );
@@ -335,8 +535,7 @@ function createArchivedInventoryCard(medication) {
         }
 
         try {
-            restoreInventoryMedication(appData, medication.id);
-            saveNewDataStructure(appData);
+            await commitChange(data => restoreInventoryMedication(data, medication.id));
             renderInventory();
             alert("Препарат восстановлен.");
         } catch (error) {
@@ -798,8 +997,13 @@ function closeMedicationScheduleForm() {
 window.openMedicationScheduleForm = openMedicationScheduleForm;
 window.closeMedicationScheduleForm = closeMedicationScheduleForm;
 
-    // Создание карточки приёма на сегодня
-    function createTodayMedicationCard(event) {
+    const intakeStatusLabels = {
+        pending: "Ожидает приёма",
+        taken: "Принято",
+        undone: "Приём отменён"
+    };
+
+    function createIntakeCard(event, statusLabel) {
         const card = document.createElement("div");
         card.className = "inventory-card";
 
@@ -813,14 +1017,7 @@ window.closeMedicationScheduleForm = closeMedicationScheduleForm;
         const status = document.createElement("span");
         status.className = "inventory-card-status";
 
-        const statusLabels = {
-            pending: "Ожидает приёма",
-            taken: "Принято",
-            undone: "Приём отменён"
-        };
-
-        status.textContent = statusLabels[event.status]
-            || "Неизвестный статус";
+        status.textContent = statusLabel;
 
         header.append(name, status);
 
@@ -839,7 +1036,11 @@ window.closeMedicationScheduleForm = closeMedicationScheduleForm;
             `Количество на приём: ${event.quantityPerIntake} ${event.unit}`;
 
         card.append(header, time, details, quantity);
+        return card;
+    }
 
+    function createTodayMedicationCard(event) {
+        const card = createIntakeCard(event, intakeStatusLabels[event.status]);
         const actions = document.createElement("div");
         actions.className = "inventory-card-actions";
 
@@ -849,10 +1050,9 @@ window.closeMedicationScheduleForm = closeMedicationScheduleForm;
             confirmButton.textContent = "Принять";
             confirmButton.className = "taken-button";
 
-            confirmButton.addEventListener("click", () => {
+            confirmButton.addEventListener("click", async () => {
                 try {
-                    confirmMedicationIntake(appData, event);
-                    saveNewDataStructure(appData);
+                    await commitChange(data => confirmMedicationIntake(data, event));
                     renderToday();
                     renderInventory();
 
@@ -871,10 +1071,9 @@ window.closeMedicationScheduleForm = closeMedicationScheduleForm;
             undoButton.textContent = "Отменить приём";
             undoButton.className = "taken-button done";
 
-            undoButton.addEventListener("click", () => {
+            undoButton.addEventListener("click", async () => {
                 try {
-                    undoMedicationIntake(appData, event.id);
-                    saveNewDataStructure(appData);
+                    await commitChange(data => undoMedicationIntake(data, event.id));
                     renderToday();
                     renderInventory();
 
@@ -950,6 +1149,139 @@ window.closeMedicationScheduleForm = closeMedicationScheduleForm;
 
 
   
+    const historyDate = document.getElementById("historyDate");
+    const historyList = document.getElementById("historyMedicationList");
+    const historyProgressNumbers = document.getElementById("historyProgressNumbers");
+    const historyProgressFill = document.getElementById("historyProgressFill");
+    const historyTimestampFormat = new Intl.DateTimeFormat("ru-RU", {
+        dateStyle: "short",
+        timeStyle: "short"
+    });
+
+    function localDateKey(date) {
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${date.getFullYear()}-${month}-${day}`;
+    }
+
+    async function getReminderRegistration() {
+        if (!reminderRegistration) {
+            await navigator.serviceWorker.register("reminder-worker.js");
+            reminderRegistration = await navigator.serviceWorker.ready;
+        }
+        return reminderRegistration;
+    }
+
+    function getDueReminders(data, now) {
+        const lead = data.preferences.reminderLead * 60000;
+        const due = [];
+        for (const offset of [-1, 0, 1]) {
+            const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+            for (const event of getMedicationIntakeEventsWithStatus(data, day)) {
+                const reminderAt = new Date(`${event.date}T${event.time}:00`).getTime() - lead;
+                const elapsed = now.getTime() - reminderAt;
+                if (event.status === "pending" && elapsed >= 0 && elapsed < 5 * 60000) due.push(event);
+            }
+        }
+        return due;
+    }
+
+    async function checkReminders() {
+        if (reminderCheckRunning || !getPreferences().remindersEnabled ||
+            window.Notification?.permission !== "granted") return;
+        const now = new Date();
+        const today = localDateKey(now);
+        if (checkedReminderDay !== today) {
+            checkedReminderDay = today;
+            checkedReminders.clear();
+        }
+        const due = getDueReminders(appData, now).filter(event => !checkedReminders.has(event.id));
+        if (!due.length) return;
+        reminderCheckRunning = true;
+        try {
+            const registration = await getReminderRegistration();
+            await storage.sendReminders(data => getDueReminders(data, new Date()), event =>
+                registration.showNotification("Напоминание о приёме", {
+                    body: `${event.medicationName} · ${event.time}`,
+                    tag: event.id
+                })
+            );
+            for (const event of due) checkedReminders.add(event.id);
+        } catch (error) {
+            showSettingsStatus(preferencesStatus, "Не удалось показать напоминание. " + error.message);
+        } finally {
+            reminderCheckRunning = false;
+        }
+    }
+
+    window.addEventListener("focus", checkReminders);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) void checkReminders();
+    });
+
+    function appendHistoryTimestamp(card, label, timestamp) {
+        const line = document.createElement("div");
+        line.className = "inventory-card-details";
+        const time = document.createElement("time");
+        time.dateTime = timestamp;
+        time.textContent = historyTimestampFormat.format(new Date(timestamp));
+        line.append(label + " ", time);
+        card.append(line);
+    }
+
+    function renderMedicationHistory() {
+        const dateKey = historyDate.value;
+        const events = new Map();
+        if (dateKey) {
+            const date = new Date(dateKey + "T12:00:00");
+            for (const event of getScheduledIntakeEvents(appData, date)) {
+                events.set(event.id, { ...event, status: "pending" });
+            }
+            for (const record of getMedicationIntakeHistoryByDate(appData, date)) {
+                const medication = record.medicationSnapshot;
+                events.set(record.eventId, {
+                    time: record.scheduledTime,
+                    medicationName: medication.name,
+                    medicationForm: medication.form,
+                    dosage: medication.dosage,
+                    quantityPerIntake: medication.quantity,
+                    unit: medication.unit,
+                    status: record.status,
+                    takenAt: record.takenAt,
+                    undoneAt: record.undoneAt
+                });
+            }
+        }
+
+        const entries = [...events.values()].sort((a, b) => a.time.localeCompare(b.time));
+        const taken = entries.filter(entry => entry.status === "taken").length;
+        const progress = entries.length ? Math.round(taken / entries.length * 100) : 0;
+        historyProgressNumbers.textContent = `${taken} из ${entries.length}`;
+        historyProgressFill.style.width = `${progress}%`;
+        historyProgressFill.parentElement.setAttribute("aria-valuenow", progress);
+        historyProgressFill.parentElement.setAttribute("aria-valuetext", historyProgressNumbers.textContent);
+        historyList.replaceChildren();
+
+        if (!entries.length) {
+            const empty = document.createElement("div");
+            empty.className = "placeholder-card";
+            empty.textContent = dateKey ? "На выбранную дату приёмов нет." : "Выбери дату.";
+            historyList.append(empty);
+            return;
+        }
+
+        const pendingLabel = dateKey < localDateKey(new Date()) ? "Нет отметки" : "Запланировано";
+        for (const entry of entries) {
+            const label = entry.status === "pending" ? pendingLabel : intakeStatusLabels[entry.status];
+            const card = createIntakeCard(entry, label);
+            if (entry.takenAt) appendHistoryTimestamp(card, "Подтверждено", entry.takenAt);
+            if (entry.undoneAt) appendHistoryTimestamp(card, "Отменено", entry.undoneAt);
+            historyList.append(card);
+        }
+    }
+
+    historyDate.addEventListener("change", renderMedicationHistory);
+
     // Открытие формы добавления препарата
     function openInventoryMedicationForm() {
         const modal = document.getElementById(
@@ -968,7 +1300,7 @@ window.closeMedicationScheduleForm = closeMedicationScheduleForm;
 
         document.getElementById(
             "inventoryWarningThreshold"
-        ).value = "0";
+        ).value = getPreferences().stockThreshold;
 
         modal.classList.add("active");
     }
@@ -1110,7 +1442,7 @@ window.closeMedicationScheduleForm = closeMedicationScheduleForm;
         "inventoryMedicationForm"
     );
 
-    inventoryMedicationForm.addEventListener("submit", event => {
+    inventoryMedicationForm.addEventListener("submit", async event => {
         event.preventDefault();
 
         try {
@@ -1140,12 +1472,10 @@ window.closeMedicationScheduleForm = closeMedicationScheduleForm;
                 ).value)
             };
 
-            addInventoryMedicationWithInitialStock(
-                appData,
+            await commitChange(data => addInventoryMedicationWithInitialStock(
+                data,
                 medication
-            );
-
-            saveNewDataStructure(appData);
+            ));
 
             closeInventoryMedicationForm();
             renderInventory();
@@ -1163,7 +1493,7 @@ window.closeMedicationScheduleForm = closeMedicationScheduleForm;
     "replenishmentForm"
 );
 
-replenishmentForm.addEventListener("submit", event => {
+replenishmentForm.addEventListener("submit", async event => {
     event.preventDefault();
 
     try {
@@ -1191,14 +1521,12 @@ replenishmentForm.addEventListener("submit", event => {
             return;
         }
 
-        replenishInventoryMedication(
-            appData,
+        await commitChange(data => replenishInventoryMedication(
+            data,
             medicationId,
             quantity,
             reason
-        );
-
-        saveNewDataStructure(appData);
+        ));
 
         closeReplenishmentForm();
 
@@ -1216,7 +1544,7 @@ replenishmentForm.addEventListener("submit", event => {
 
   const editInventoryMedicationForm = document.getElementById("editInventoryMedicationForm");
 
-editInventoryMedicationForm.addEventListener("submit", event => {
+editInventoryMedicationForm.addEventListener("submit", async event => {
     event.preventDefault();
 
     try {
@@ -1253,12 +1581,10 @@ editInventoryMedicationForm.addEventListener("submit", event => {
             return;
         }
 
-        updateInventoryMedication(appData, medicationId, {
+        await commitChange(data => updateInventoryMedication(data, medicationId, {
             name,
             warningThreshold
-        });
-
-        saveNewDataStructure(appData);
+        }));
 
         closeEditInventoryMedicationForm();
         renderInventory();
@@ -1272,7 +1598,7 @@ editInventoryMedicationForm.addEventListener("submit", event => {
 
   const adjustmentForm = document.getElementById("adjustmentForm");
 
-adjustmentForm.addEventListener("submit", event => {
+adjustmentForm.addEventListener("submit", async event => {
     event.preventDefault();
 
     try {
@@ -1291,15 +1617,13 @@ adjustmentForm.addEventListener("submit", event => {
             return;
         }
 
-        adjustInventoryMedication(
-            appData,
+        await commitChange(data => adjustInventoryMedication(
+            data,
             medicationId,
             quantity,
             direction,
             reason
-        );
-
-        saveNewDataStructure(appData);
+        ));
         closeAdjustmentForm();
         renderInventory();
         adjustmentForm.reset();
@@ -1446,7 +1770,7 @@ const medicationScheduleForm = document.getElementById(
 );
 
   // Обработка создания расписания
-medicationScheduleFormContent.addEventListener("submit", event => {
+medicationScheduleFormContent.addEventListener("submit", async event => {
     if (event.target.id !== "medicationScheduleForm") {
         return;
     }
@@ -1534,7 +1858,7 @@ const endDate = document.getElementById(
 const scheduleId = event.target.dataset.scheduleId;
 
 if (scheduleId) {
-    updateMedicationSchedule(appData, {
+    await commitChange(data => updateMedicationSchedule(data, {
         id: scheduleId,
         medicationId,
         dosage,
@@ -1543,9 +1867,7 @@ if (scheduleId) {
         times,
         startDate,
         endDate: endDate || null
-    });
-
-    saveNewDataStructure(appData);
+    }));
 
     closeMedicationScheduleForm();
     renderToday();
@@ -1563,8 +1885,7 @@ if (scheduleId) {
         endDate: endDate || null
     });
 
-    addMedicationSchedule(appData, schedule);
-    saveNewDataStructure(appData);
+    await commitChange(data => addMedicationSchedule(data, schedule));
 
     closeMedicationScheduleForm();
     renderToday();
@@ -2068,7 +2389,7 @@ deleteButton.type = "button";
 deleteButton.className = "schedule-delete-button";
 deleteButton.textContent = "Удалить";
 
-deleteButton.addEventListener("click", () => {
+deleteButton.addEventListener("click", async () => {
     const confirmed = confirm(
         `Удалить расписание препарата «${medication.name}»?`
     );
@@ -2078,9 +2399,7 @@ deleteButton.addEventListener("click", () => {
     }
 
     try {
-        deleteMedicationSchedule(appData, schedule.id);
-
-        saveNewDataStructure(appData);
+        await commitChange(data => deleteMedicationSchedule(data, schedule.id));
 
         renderToday();
         renderSchedule();
@@ -2130,6 +2449,17 @@ window.switchPage = function(pageId, navElement) {
         renderSchedule();
     }
 
+    if (pageId === "historyPage") {
+        if (!historyDate.value) {
+            const latest = getPreferences().historyDate === "latest"
+                ? Object.keys(appData.medicationHistory).sort().reverse()
+                    .find(day => appData.medicationHistory[day].length)
+                : null;
+            historyDate.value = latest || localDateKey(new Date());
+        }
+        renderMedicationHistory();
+    }
+
     if (pageId === "stockPage") {
     renderInventory();
 
@@ -2143,8 +2473,14 @@ window.switchPage = function(pageId, navElement) {
     renderInventory();
     renderToday();
     renderSchedule();
+    applyPreferences();
+    const startPage = getPreferences().startPage;
+    const startTab = document.querySelector(`.nav-item[onclick*="'${startPage}'"]`);
+    window.switchPage(startPage, startTab);
 
-    console.log("Medication Tracker UI загружен");
-    console.log("Данные приложения:", appData);
-
-})();
+    document.querySelector(".app").inert = false;
+    document.getElementById("storageStatus").hidden = true;
+})().catch(error => {
+    document.getElementById("storageStatus").textContent =
+        "Не удалось открыть хранилище: " + error.message;
+});

@@ -12,87 +12,29 @@
         document.getElementById("currentDate").textContent =
             currentDate.toLocaleDateString("ru-RU", dateOptions);
 
-// Стандартный список лекарств
-const defaultMedications = [
-    {
-        id: 1,
-        name: "Верошпирон",
-        dosage: "50 мг",
-        time: "08:00",
-        days: [1, 2, 3, 4, 5, 6, 7]
-    },
-    {
-        id: 2,
-        name: "Афобазол",
-        dosage: "1 таблетка",
-        time: "08:30",
-        days: [1, 2, 3, 4, 5, 6, 7]
-    },
-    {
-        id: 3,
-        name: "Аскорутин",
-        dosage: "1 таблетка",
-        time: "08:30",
-        days: [1, 2, 3, 4, 5, 6, 7]
-    },
-    {
-        id: 4,
-        name: "Аевит",
-        dosage: "1 капсула",
-        time: "08:30",
-        days: [1, 2, 3, 4, 5, 6, 7]
-    },
-    {
-        id: 5,
-        name: "Энтерол",
-        dosage: "2 капсулы",
-        time: "11:00",
-        days: [1, 2, 3, 4, 5, 6, 7]
-    }
-];
-
-// ================================
-// Резервное копирование данных
-// ================================
-
-function createDataBackup() {
-
-    const backup = {
-        createdAt: new Date().toISOString(),
-
-        medicationsList: localStorage.getItem(
-            "medicationsList"
-        ),
-
-        medicationHistory: localStorage.getItem(
-            "medicationHistory"
-        )
-    };
-
-    localStorage.setItem(
-        "medicationBackup",
-        JSON.stringify(backup)
-    );
-
-}
-
-// ================================
-// Версия структуры данных
-// ================================
-
 const DATA_VERSION = 2;
 
-function getDataVersion() {
-    return Number(
-        localStorage.getItem("medicationDataVersion") || 1
-    );
+const DEFAULT_MEDICATION_PREFERENCES = Object.freeze({
+    theme: "system",
+    startPage: "todayPage",
+    historyDate: "latest",
+    stockThreshold: 0,
+    remindersEnabled: false,
+    reminderLead: 10
+});
+
+function validateMedicationPreferences(preferences) {
+    if (!preferences ||
+        !["system", "light", "dark"].includes(preferences.theme) ||
+        !["todayPage", "schedulePage", "stockPage"].includes(preferences.startPage) ||
+        !["latest", "today"].includes(preferences.historyDate) ||
+        !Number.isSafeInteger(preferences.stockThreshold) || preferences.stockThreshold < 0 ||
+        typeof preferences.remindersEnabled !== "boolean" ||
+        !Number.isInteger(preferences.reminderLead) ||
+        preferences.reminderLead < 0 || preferences.reminderLead > 1440) {
+        throw new Error("Некорректные настройки приложения.");
+    }
 }
-
-
-
-// ================================
-// Новая модель данных
-// ================================
 
 function createNewDataStructure() {
 
@@ -136,6 +78,8 @@ function validateNewDataStructure(data) {
         value !== null &&
         typeof value === "object" &&
         !Array.isArray(value);
+
+    if (data.preferences !== undefined) validateMedicationPreferences(data.preferences);
 
     // Проверка склада
 
@@ -628,56 +572,6 @@ if (
         }
     }
     return true;
-}
-
-// ================================
-// Хранилище новой версии данных
-// ================================
-
-const NEW_DATA_STORAGE_KEY = "medicationAppDataV2";
-
-function loadNewDataStructure() {
-
-    const savedData = localStorage.getItem(
-        NEW_DATA_STORAGE_KEY
-    );
-
-    if (!savedData) {
-        return createNewDataStructure();
-    }
-
-    let data;
-
-    try {
-        data = JSON.parse(savedData);
-    } catch {
-        throw new Error(
-            "Не удалось прочитать данные новой версии."
-        );
-    }
-
-    try {
-        validateNewDataStructure(data);
-    } catch (error) {
-        throw new Error(
-            `Структура данных новой версии повреждена: ${error.message}`
-        );
-    }
-
-    return data;
-}
-
-function saveNewDataStructure(data) {
-
-    // Проверяем всю структуру, включая вложенные записи
-    validateNewDataStructure(data);
-
-    // Сохраняем только после успешной проверки
-    localStorage.setItem(
-        NEW_DATA_STORAGE_KEY,
-        JSON.stringify(data)
-    );
-
 }
 
 // ================================

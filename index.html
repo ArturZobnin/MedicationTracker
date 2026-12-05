@@ -13,7 +13,8 @@
 
 <body>
 
-    <div class="app">
+    <p id="storageStatus" role="status">Загрузка данных…</p>
+    <div class="app" inert>
 
         <header class="header">
             <div class="date" id="currentDate"></div>
@@ -290,8 +291,8 @@
                 0 из 0
             </div>
 
-            <div class="progress-bar">
-
+            <div class="progress-bar" role="progressbar" aria-label="Выполнение за выбранный день"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                 <div
                     class="progress-fill"
                     id="historyProgressFill"
@@ -310,17 +311,58 @@
 
         <h2 class="section-title">Настройки</h2>
 
-        <div class="placeholder-card">
+        <form id="preferencesForm" class="settings-card">
+            <h3>Приложение</h3>
+            <label for="themePreference">Тема</label>
+            <select id="themePreference" name="theme">
+                <option value="system">Как в системе</option>
+                <option value="light">Светлая</option>
+                <option value="dark">Тёмная</option>
+            </select>
+            <label for="startPagePreference">Стартовая вкладка</label>
+            <select id="startPagePreference" name="startPage">
+                <option value="todayPage">Сегодня</option>
+                <option value="schedulePage">Расписание</option>
+                <option value="stockPage">Склад</option>
+            </select>
+            <label for="historyDatePreference">Начальная дата в истории</label>
+            <select id="historyDatePreference" name="historyDate">
+                <option value="latest">Последняя дата с записями</option>
+                <option value="today">Сегодня</option>
+            </select>
+            <label for="stockThresholdPreference">Порог остатка для новых препаратов</label>
+            <input id="stockThresholdPreference" name="stockThreshold" type="number" min="0" step="1" required>
+            <p>Порог задаётся в единицах учёта препарата. Его можно изменить в карточке препарата.</p>
+            <h3>Напоминания о приёме</h3>
+            <label class="settings-checkbox">
+                <input name="remindersEnabled" type="checkbox">
+                Включить уведомления
+            </label>
+            <label for="reminderLeadPreference">За сколько минут напомнить</label>
+            <input id="reminderLeadPreference" name="reminderLead" type="number" min="0" max="1440" step="1" required>
+            <p>Напоминания работают, пока приложение открыто. 0 означает время по расписанию.</p>
+            <button type="submit" class="save-button">Сохранить настройки</button>
+            <p id="preferencesStatus" role="status" hidden></p>
+        </form>
 
-            <div class="placeholder-icon">⚙️</div>
+        <div class="settings-card">
+            <h3>Резервная копия</h3>
+            <button type="button" class="save-button" id="exportDataButton">Скачать JSON</button>
+            <p id="dataExportStatus" role="status" hidden></p>
+            <p>Загрузите JSON-файл версии 2 в пустую базу SQLite.</p>
+            <form id="dataImportForm" class="settings-form">
+                <label for="dataImportFile">Файл JSON</label>
+                <input type="file" id="dataImportFile" accept=".json,application/json" required>
+                <button type="submit" class="save-button">Импортировать</button>
+            </form>
+            <p id="dataImportStatus" role="status" hidden></p>
+        </div>
 
-            <h3>Настройки приложения</h3>
-
-            <p>
-                Здесь появятся настройки оформления,
-                уведомлений и резервного копирования.
-            </p>
-
+        <div class="settings-card">
+            <h3>Очистка базы SQLite</h3>
+            <p>Удаляет препараты, расписания, историю и архив старых данных из SQLite.</p>
+            <button type="button" class="delete-button" id="clearDatabaseButton">Очистить базу</button>
+            <p id="clearDatabaseStatus" role="status" hidden></p>
         </div>
 
     </section>
@@ -742,7 +784,9 @@
 </nav>
 
 
+<script src="vendor/sql.js/dist/sql-wasm-browser.js"></script>
 <script src="app.js"></script>
+<script src="storage.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

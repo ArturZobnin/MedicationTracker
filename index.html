@@ -13,7 +13,8 @@
 
 <body>
 
-    <div class="app">
+    <p id="storageStatus" role="status">Загрузка данных…</p>
+    <div class="app" inert>
 
         <header class="header">
             <div class="date" id="currentDate"></div>
@@ -42,40 +43,224 @@
         <div class="section-header">
 
     <h2 class="section-title">Сегодня</h2>
-
-    <button
-        class="add-button"
-        onclick="openMedicationForm()"
-    >
-        + Добавить
-    </button>
-
 </div>
 
-        <div id="medicationList"></div>
+        <div id="todayMedicationList"></div>
 
     </section>
 
 <!-- Вкладка Расписание -->
 <section id="schedulePage" class="page">
 
-    <h2 class="section-title">Расписание</h2>
+    <div class="section-header">
+        <h2 class="section-title">Расписание</h2>
 
-    <div class="schedule-week">
+        <button
+            class="add-button"
+            type="button"
+            onclick="openMedicationScheduleForm()"
+        >
+            + Добавить
+        </button>
+    </div>
 
-        <div class="schedule-week-header">
-            <h3>Дни недели</h3>
-        </div>
+<div class="schedule-week">
+    <div class="schedule-week-header">
+        <h3 id="scheduleWeekTitle">Дни недели</h3>
+    </div>
 
-        <div id="scheduleWeekDays" class="schedule-week-days"></div>
+    <div class="schedule-week-viewport">
+    <div id="scheduleWeekTrack" class="schedule-week-track">
+
+        <div
+            id="scheduleWeekDaysPrevious"
+            class="schedule-week-days schedule-week-panel"
+        ></div>
+
+        <div
+            id="scheduleWeekDays"
+            class="schedule-week-days schedule-week-panel"
+        ></div>
+
+        <div
+            id="scheduleWeekDaysNext"
+            class="schedule-week-days schedule-week-panel"
+        ></div>
 
     </div>
+</div>
+</div>
 
     <div id="scheduleMedicationList"></div>
 
+  <!-- Форма создания расписания -->
+<div id="medicationScheduleModal" class="modal">
+    <div class="modal-content">
+
+        <div id="medicationScheduleFormContent"></div>
+
+        <div class="modal-actions">
+            <button
+                type="button"
+                onclick="closeMedicationScheduleForm()"
+            >
+                Закрыть
+            </button>
+        </div>
+    </div>
+</div>
+
 </section>
 
-    <!-- Вкладка История -->
+    <!-- Вкладка Склад -->
+<section id="stockPage" class="page">
+
+
+<div class="stock-sections">
+
+    <div class="stock-tabs">
+        <button
+            type="button"
+            class="stock-tab active"
+            data-stock-panel="0"
+        >
+            Склад
+        </button>
+
+        <button
+            type="button"
+            class="stock-tab"
+            data-stock-panel="1"
+        >
+            Архив
+        </button>
+
+        <button
+            type="button"
+            class="stock-tab"
+            data-stock-panel="2"
+        >
+            Журнал
+        </button>
+    </div>
+
+    <div class="stock-sections-viewport">
+        <div id="stockSectionsTrack" class="stock-sections-track">
+    <div class="stock-panel stock-panel-inventory">
+
+        <div class="section-header">
+            <h2 class="section-title">Склад лекарств</h2>
+
+            <button
+                class="add-button"
+                onclick="openInventoryMedicationForm()"
+            >
+                + Добавить
+            </button>
+        </div>
+
+        <div class="stock-summary">
+
+            <div class="stock-summary-card">
+                <span class="stock-summary-value" id="stockTotal">0</span>
+                <span class="stock-summary-label">Всего</span>
+            </div>
+
+            <div class="stock-summary-card">
+                <span class="stock-summary-value" id="stockLow">0</span>
+                <span class="stock-summary-label">Заканчиваются</span>
+            </div>
+
+            <div class="stock-summary-card">
+                <span class="stock-summary-value" id="stockEmpty">0</span>
+                <span class="stock-summary-label">Закончились</span>
+            </div>
+
+        </div>
+
+        <div class="stock-search-wrapper">
+    <input
+        type="text"
+        id="inventorySearch"
+        class="stock-search"
+        placeholder="Поиск препарата..."
+        autocomplete="off"
+    >
+
+    <button
+        type="button"
+        class="stock-search-clear"
+        data-search-clear="inventorySearch"
+        aria-label="Очистить поиск"
+    >×</button>
+</div>
+
+<div id="inventoryMedicationList"></div>
+
+    </div>
+
+    <div class="stock-panel stock-panel-archive">
+
+        <div class="section-header">
+            <h3 class="section-title">Архив препаратов</h3>
+        </div>
+
+        <div class="stock-search-wrapper">
+    <input
+        type="text"
+        id="archiveSearch"
+        class="stock-search"
+        placeholder="Поиск в архиве..."
+        autocomplete="off"
+    >
+
+    <button
+        type="button"
+        class="stock-search-clear"
+        data-search-clear="archiveSearch"
+        aria-label="Очистить поиск"
+    >×</button>
+</div>
+
+<div id="archivedMedicationList"></div>
+
+    </div>
+
+    <div class="stock-panel stock-panel-history">
+
+        <div class="section-header">
+            <h3 class="section-title">Журнал складских операций</h3>
+        </div>
+
+        <div class="stock-search-wrapper">
+    <input
+        type="text"
+        id="inventoryHistorySearch"
+        class="stock-search"
+        placeholder="Поиск в журнале..."
+        autocomplete="off"
+    >
+
+    <button
+        type="button"
+        class="stock-search-clear"
+        data-search-clear="inventoryHistorySearch"
+        aria-label="Очистить поиск"
+    >×</button>
+</div>
+
+<div id="inventoryHistoryList"></div>
+
+    </div>
+                  </div>
+    </div>
+
+  </div>
+
+
+</section>
+  
+  <!-- Вкладка История -->
     <section id="historyPage" class="page">
 
         <h2 class="section-title">История приёма</h2>
@@ -106,8 +291,8 @@
                 0 из 0
             </div>
 
-            <div class="progress-bar">
-
+            <div class="progress-bar" role="progressbar" aria-label="Выполнение за выбранный день"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                 <div
                     class="progress-fill"
                     id="historyProgressFill"
@@ -126,136 +311,423 @@
 
         <h2 class="section-title">Настройки</h2>
 
-        <div class="placeholder-card">
+        <form id="preferencesForm" class="settings-card">
+            <h3>Приложение</h3>
+            <label for="themePreference">Тема</label>
+            <select id="themePreference" name="theme">
+                <option value="system">Как в системе</option>
+                <option value="light">Светлая</option>
+                <option value="dark">Тёмная</option>
+            </select>
+            <label for="startPagePreference">Стартовая вкладка</label>
+            <select id="startPagePreference" name="startPage">
+                <option value="todayPage">Сегодня</option>
+                <option value="schedulePage">Расписание</option>
+                <option value="stockPage">Склад</option>
+            </select>
+            <label for="historyDatePreference">Начальная дата в истории</label>
+            <select id="historyDatePreference" name="historyDate">
+                <option value="latest">Последняя дата с записями</option>
+                <option value="today">Сегодня</option>
+            </select>
+            <label for="stockThresholdPreference">Порог остатка для новых препаратов</label>
+            <input id="stockThresholdPreference" name="stockThreshold" type="number" min="0" step="1" required>
+            <p>Порог задаётся в единицах учёта препарата. Его можно изменить в карточке препарата.</p>
+            <h3>Напоминания о приёме</h3>
+            <label class="settings-checkbox">
+                <input name="remindersEnabled" type="checkbox">
+                Включить уведомления
+            </label>
+            <label for="reminderLeadPreference">За сколько минут напомнить</label>
+            <input id="reminderLeadPreference" name="reminderLead" type="number" min="0" max="1440" step="1" required>
+            <p>Напоминания работают, пока приложение открыто. 0 означает время по расписанию.</p>
+            <button type="submit" class="save-button">Сохранить настройки</button>
+            <p id="preferencesStatus" role="status" hidden></p>
+        </form>
 
-            <div class="placeholder-icon">⚙️</div>
+        <div class="settings-card">
+            <h3>Резервная копия</h3>
+            <button type="button" class="save-button" id="exportDataButton">Скачать JSON</button>
+            <p id="dataExportStatus" role="status" hidden></p>
+            <p>Загрузите JSON-файл версии 2 в пустую базу SQLite.</p>
+            <form id="dataImportForm" class="settings-form">
+                <label for="dataImportFile">Файл JSON</label>
+                <input type="file" id="dataImportFile" accept=".json,application/json" required>
+                <button type="submit" class="save-button">Импортировать</button>
+            </form>
+            <p id="dataImportStatus" role="status" hidden></p>
+        </div>
 
-            <h3>Настройки приложения</h3>
-
-            <p>
-                Здесь появятся настройки оформления,
-                уведомлений и резервного копирования.
-            </p>
-
+        <div class="settings-card">
+            <h3>Очистка базы SQLite</h3>
+            <p>Удаляет препараты, расписания, историю и архив старых данных из SQLite.</p>
+            <button type="button" class="delete-button" id="clearDatabaseButton">Очистить базу</button>
+            <p id="clearDatabaseStatus" role="status" hidden></p>
         </div>
 
     </section>
-
-  <!-- Форма добавления / редактирования лекарства -->
-<div id="medicationModal" class="modal">
+  
+<!-- Форма добавления препарата на склад -->
+<div id="inventoryMedicationModal" class="modal">
 
     <div class="modal-content">
 
         <div class="modal-header">
 
-            <h2 id="modalTitle">Новое лекарство</h2>
+            <h2>Новый препарат</h2>
 
             <button
+                type="button"
                 class="close-button"
-                onclick="closeMedicationForm()"
+                onclick="closeInventoryMedicationForm()"
             >
                 ×
             </button>
 
         </div>
 
-        <form id="medicationForm">
+        <form id="inventoryMedicationForm">
+
+
+    <div class="inventory-form-section">
+        <h3 class="inventory-form-section-title">
+            Основная информация
+        </h3>
+
+        <label for="inventoryMedicationName">
+            Название препарата
+        </label>
+
+        <input
+            type="text"
+            id="inventoryMedicationName"
+            placeholder="Например, Тирозол"
+            required
+        >
+
+        <label for="inventoryMedicationFormType">
+            Форма выпуска
+        </label>
+
+        <select id="inventoryMedicationFormType" required>
+            <option value="">Выберите форму выпуска</option>
+            <option value="Таблетки">Таблетки</option>
+            <option value="Капсулы">Капсулы</option>
+            <option value="Ампулы">Ампулы</option>
+            <option value="Саше">Саше</option>
+            <option value="Раствор">Раствор</option>
+            <option value="Капли">Капли</option>
+            <option value="Сироп">Сироп</option>
+            <option value="Мазь">Мазь</option>
+            <option value="Крем">Крем</option>
+            <option value="Гель">Гель</option>
+            <option value="Спрей">Спрей</option>
+        </select>
+    </div>
+
+    <div class="inventory-form-section">
+        <h3 class="inventory-form-section-title">
+            Учёт запасов
+        </h3>
+
+        <label for="inventoryTrackingMode">
+            Режим учёта
+        </label>
+
+        <select id="inventoryTrackingMode" required>
+            <option value="precise">Дробное количество</option>
+            <option value="unit">Целые единицы</option>
+            <option value="usage">Без автоматического списания</option>
+        </select>
+      <p class="inventory-form-hint">
+    Дробное количество позволяет учитывать части единиц.
+    Целые единицы используют только целые числа.
+    При ручном учёте отметка о приёме не уменьшает остаток автоматически.
+      </p>
+
+        <label for="inventoryMedicationUnit">
+            Единица учёта
+        </label>
+
+        <select id="inventoryMedicationUnit" required>
+            <option value="">Сначала выберите форму выпуска</option>
+        </select>
+      <p class="inventory-form-hint">
+    Единица, в которой приложение будет хранить и отображать остаток препарата.
+      </p>
+    </div>
+
+    <div class="inventory-form-section">
+        <h3 class="inventory-form-section-title">
+            Начальный остаток
+        </h3>
+
+<div class="inventory-form-fields-row">
+
+    <div class="inventory-form-field">
+        <label for="inventoryMedicationQuantity">
+            Количество
+        </label>
+
+        <input
+            type="number"
+            id="inventoryMedicationQuantity"
+            min="0"
+            step="any"
+            value="0"
+            required
+        >
+    </div>
+
+    <div class="inventory-form-field">
+        <label for="inventoryWarningThreshold">
+            Порог предупреждения
+        </label>
+
+        <input
+            type="number"
+            id="inventoryWarningThreshold"
+            min="0"
+            step="any"
+            value="0"
+            required
+        >
+
+    </div>
+
+</div>
+
+    </div>
+
+    <button
+        type="submit"
+        class="save-button"
+    >
+        Сохранить препарат
+    </button>
+
+
+        </form>
+
+    </div>
+
+</div>
+
+  <!-- Форма пополнения склада -->
+<div id="replenishmentModal" class="modal">
+
+    <div class="modal-content">
+
+        <div class="modal-header">
+
+            <h2>Пополнение остатка</h2>
+
+            <button
+                type="button"
+                class="close-button"
+                onclick="closeReplenishmentForm()"
+            >
+                ×
+            </button>
+
+        </div>
+
+        <form id="replenishmentForm">
 
             <input
                 type="hidden"
-                id="medicationId"
+                id="replenishmentMedicationId"
             >
 
-            <label for="medicationName">
+            <label for="replenishmentMedicationName">
+                Препарат
+            </label>
+
+            <input
+                type="text"
+                id="replenishmentMedicationName"
+                readonly
+            >
+
+            <label for="replenishmentQuantity">
+                Количество пополнения
+            </label>
+
+            <input
+                type="number"
+                id="replenishmentQuantity"
+                min="0"
+                step="any"
+                required
+            >
+
+            <label for="replenishmentReason">
+                Причина пополнения
+            </label>
+
+            <input
+                type="text"
+                id="replenishmentReason"
+                value="Пополнение запасов"
+                required
+            >
+
+            <button
+                type="submit"
+                class="save-button"
+            >
+                Пополнить остаток
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+  <!-- Форма ручной корректировки -->
+<div id="adjustmentModal" class="modal">
+
+    <div class="modal-content">
+
+        <div class="modal-header">
+
+            <h2>Корректировка остатка</h2>
+
+            <button
+                type="button"
+                class="close-button"
+                onclick="closeAdjustmentForm()"
+            >
+                ×
+            </button>
+
+        </div>
+
+        <form id="adjustmentForm">
+
+            <input
+                type="hidden"
+                id="adjustmentMedicationId"
+            >
+
+            <label for="adjustmentMedicationName">
+                Препарат
+            </label>
+
+            <input
+                type="text"
+                id="adjustmentMedicationName"
+                readonly
+            >
+
+            <label for="adjustmentDirection">
+                Направление корректировки
+            </label>
+
+            <select
+                id="adjustmentDirection"
+                required
+            >
+                <option value="decrease">
+                    Уменьшить остаток
+                </option>
+
+                <option value="increase">
+                    Увеличить остаток
+                </option>
+            </select>
+
+            <label for="adjustmentQuantity">
+                Количество
+            </label>
+
+            <input
+                type="number"
+                id="adjustmentQuantity"
+                min="0"
+                step="any"
+                required
+            >
+
+            <label for="adjustmentReason">
+                Причина корректировки
+            </label>
+
+            <input
+                type="text"
+                id="adjustmentReason"
+                placeholder="Например: испорчено 2 таблетки"
+                required
+            >
+
+            <button
+                type="submit"
+                class="save-button"
+            >
+                Сохранить корректировку
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+  <!-- Форма редактирования препарата -->
+<div id="editInventoryMedicationModal" class="modal">
+
+    <div class="modal-content">
+
+        <div class="modal-header">
+
+            <h2>Редактирование препарата</h2>
+
+            <button
+                type="button"
+                class="close-button"
+                onclick="closeEditInventoryMedicationForm()"
+            >
+                ×
+            </button>
+
+        </div>
+
+        <form id="editInventoryMedicationForm">
+
+            <input
+                type="hidden"
+                id="editInventoryMedicationId"
+            >
+
+            <label for="editInventoryMedicationName">
                 Название препарата
             </label>
 
             <input
                 type="text"
-                id="medicationName"
-                placeholder="Например, Энтерол"
+                id="editInventoryMedicationName"
                 required
             >
 
-            <label for="medicationDosage">
-                Дозировка
+            <label for="editInventoryWarningThreshold">
+                Порог предупреждения
             </label>
 
             <input
-                type="text"
-                id="medicationDosage"
-                placeholder="Например, 2 капсулы"
+                type="number"
+                id="editInventoryWarningThreshold"
+                min="0"
+                step="any"
                 required
             >
 
-<label for="medicationTime">Время приёма</label>
-
-<input
-    type="time"
-    id="medicationTime"
-    required
->
-
-<label>Дни приёма</label>
-
-<div class="days-selector">
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="1">
-        <span>Пн</span>
-    </label>
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="2">
-        <span>Вт</span>
-    </label>
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="3">
-        <span>Ср</span>
-    </label>
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="4">
-        <span>Чт</span>
-    </label>
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="5">
-        <span>Пт</span>
-    </label>
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="6">
-        <span>Сб</span>
-    </label>
-
-    <label class="day-option">
-        <input type="checkbox" name="medicationDay" value="7">
-        <span>Вс</span>
-    </label>
-
-</div>
-
-          <label for="medicationStartDate">
-    Дата начала курса
-</label>
-
-<input
-    type="date"
-    id="medicationStartDate"
->
-
-<label for="medicationEndDate">
-    Дата окончания курса (необязательно)
-</label>
-
-<input
-    type="date"
-    id="medicationEndDate"
->
-
-<button type="submit" class="save-button">Сохранить</button>
+            <button
+                type="submit"
+                class="save-button"
+            >
+                Сохранить изменения
+            </button>
 
         </form>
 
@@ -285,6 +757,14 @@
         Расписание
     </div>
 
+  <div
+    class="nav-item"
+    onclick="switchPage('stockPage', this)"
+>
+    <div class="nav-icon">▤</div>
+    Склад
+  </div>
+
     <div
         class="nav-item"
         onclick="switchPage('historyPage', this)"
@@ -304,6 +784,9 @@
 </nav>
 
 
+<script src="vendor/sql.js/dist/sql-wasm-browser.js"></script>
 <script src="app.js"></script>
+<script src="storage.js"></script>
+<script src="ui.js"></script>
 </body>
 </html>

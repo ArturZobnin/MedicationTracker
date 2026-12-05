@@ -7,8 +7,8 @@
 
         body {
             font-family: system-ui, -apple-system, sans-serif;
-            background: #f4f7f5;
-            color: #1d2922;
+            background: var(--page-bg, #f4f7f5);
+            color: var(--text, #1d2922);
             padding: 20px;
         }
 
@@ -23,7 +23,7 @@
         }
 
         .date {
-            color: #78857c;
+            color: var(--muted, #78857c);
             font-size: 14px;
             margin-bottom: 8px;
         }
@@ -34,7 +34,7 @@
         }
 
         .progress-card {
-            background: #1f3829;
+            background: var(--progress-bg, #1f3829);
             color: white;
             border-radius: 22px;
             padding: 22px;
@@ -73,7 +73,7 @@
         }
 
         .medication {
-            background: white;
+            background: var(--card-bg, white);
             padding: 17px;
             border-radius: 18px;
             margin-bottom: 12px;
@@ -87,7 +87,7 @@
             width: 46px;
             height: 46px;
             border-radius: 14px;
-            background: #eaf3ed;
+            background: var(--green-bg, #eaf3ed);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -106,14 +106,14 @@
 
         .med-details {
             font-size: 13px;
-            color: #78857c;
+            color: var(--muted, #78857c);
             margin-top: 4px;
         }
 
         .taken-button {
             border: none;
-            background: #eaf3ed;
-            color: #287345;
+            background: var(--green-bg, #eaf3ed);
+            color: var(--green-text, #287345);
             padding: 10px 13px;
             border-radius: 12px;
             font-weight: 600;
@@ -127,7 +127,7 @@
 
         .empty {
             text-align: center;
-            color: #8b968e;
+            color: var(--muted, #8b968e);
             padding: 30px;
         }
 
@@ -136,21 +136,21 @@
             bottom: 0;
             left: 0;
             right: 0;
-            background: white;
-            border-top: 1px solid #e8ece9;
+            background: var(--card-bg, white);
+            border-top: 1px solid var(--line, #e8ece9);
             display: flex;
             justify-content: space-around;
             padding: 12px 5px 22px;
         }
 
         .nav-item {
-            color: #87928a;
+            color: var(--muted, #87928a);
             font-size: 12px;
             text-align: center;
         }
 
         .nav-item.active {
-            color: #287345;
+            color: var(--green-text, #287345);
             font-weight: 700;
         }
 
@@ -176,7 +176,7 @@
 /* Карточки-заглушки */
 
 .placeholder-card {
-    background: white;
+    background: var(--card-bg, white);
     padding: 25px;
     border-radius: 20px;
     text-align: center;
@@ -192,7 +192,7 @@
 }
 
 .placeholder-card p {
-    color: #78857c;
+    color: var(--muted, #78857c);
     line-height: 1.5;
 }
 
@@ -200,7 +200,7 @@
 /* Выбор даты */
 
 .history-date-card {
-    background: white;
+    background: var(--card-bg, white);
     padding: 18px;
     border-radius: 18px;
     margin-bottom: 20px;
@@ -209,17 +209,17 @@
 .history-date-card label {
     display: block;
     font-size: 14px;
-    color: #78857c;
+    color: var(--muted, #78857c);
     margin-bottom: 10px;
 }
 
 .history-date-card input {
     width: 100%;
     padding: 12px;
-    border: 1px solid #dfe7e1;
+    border: 1px solid var(--line, #dfe7e1);
     border-radius: 12px;
-    background: #f8faf8;
-    color: #1d2922;
+    background: var(--field-bg, #f8faf8);
+    color: var(--text, #1d2922);
     font-family: inherit;
     font-size: 16px;
 }
@@ -233,11 +233,11 @@
 }
 
 .history-status.taken {
-    color: #287345;
+    color: var(--green-text, #287345);
 }
 
 .history-status.not-taken {
-    color: #9a6b45;
+    color: var(--warning-text, #9a6b45);
 }
 
 .history-button {
@@ -249,13 +249,13 @@
 }
 
 .history-button.taken {
-    background: #eaf3ed;
-    color: #287345;
+    background: var(--green-bg, #eaf3ed);
+    color: var(--green-text, #287345);
 }
 
 .history-button.not-taken {
-    background: #f1f2f1;
-    color: #78857c;
+    background: var(--neutral-bg, #f1f2f1);
+    color: var(--muted, #78857c);
 }
 
 
@@ -268,7 +268,7 @@
 }
 
 .nav-item.active {
-    color: #287345;
+    color: var(--green-text, #287345);
     font-weight: 700;
 }
 
@@ -316,11 +316,18 @@
 .modal-content {
     width: 100%;
     max-width: 450px;
-    background: white;
+    background: var(--card-bg, white);
     border-radius: 24px;
     padding: 22px;
     max-height: 90vh;
     overflow-y: auto;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
 }
 
 .modal-header {
@@ -338,10 +345,10 @@
     width: 36px;
     height: 36px;
     border: none;
-    background: #f1f3f1;
+    background: var(--neutral-bg, #f1f3f1);
     border-radius: 50%;
     font-size: 25px;
-    color: #536057;
+    color: var(--muted, #536057);
 }
 
 
@@ -362,12 +369,12 @@
 #medicationForm input {
     width: 100%;
     padding: 14px;
-    border: 1px solid #dfe7e1;
+    border: 1px solid var(--line, #dfe7e1);
     border-radius: 12px;
     font-size: 16px;
     font-family: inherit;
-    background: #f8faf8;
-    color: #1d2922;
+    background: var(--field-bg, #f8faf8);
+    color: var(--text, #1d2922);
 }
 
 .save-button {
@@ -399,11 +406,11 @@
 }
 
 .edit-button {
-    color: #627568;
+    color: var(--muted, #627568);
 }
 
 .delete-button {
-    color: #c15b5b;
+    color: var(--danger-text, #c15b5b);
 }
 
 
@@ -438,11 +445,11 @@
 
     height: 40px;
 
-    border: 1px solid #d5ded8;
+    border: 1px solid var(--line, #d5ded8);
     border-radius: 12px;
 
-    background: #ffffff;
-    color: #333333;
+    background: var(--card-bg, #ffffff);
+    color: var(--text, #333333);
 
     font-size: 13px;
     font-weight: 500;
@@ -537,6 +544,23 @@
     gap: 6px;
 }
 
+/* Интерактивное перелистывание недель */
+
+.schedule-week-days {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    touch-action: pan-y;
+}
+
+.schedule-week-days.is-dragging {
+    transition: none;
+}
+
+.schedule-week-days.is-settling {
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .schedule-day {
     display: flex;
     flex-direction: column;
@@ -545,11 +569,11 @@
 
     padding: 10px 4px;
 
-    border: 1px solid #dfe5e1;
+    border: 1px solid var(--line, #dfe5e1);
     border-radius: 12px;
 
-    background: #ffffff;
-    color: #64746b;
+    background: var(--card-bg, #ffffff);
+    color: var(--muted, #64746b);
 
     cursor: pointer;
     transition: 0.2s;
@@ -566,9 +590,9 @@
 }
 
 .schedule-day.active {
-    background: #dff3e7;
+    background: var(--green-bg, #dff3e7);
     border-color: #75bd91;
-    color: #246b43;
+    color: var(--green-text, #246b43);
 }
 
 .schedule-day.today {
@@ -589,8 +613,8 @@
     padding: 16px;
     margin-bottom: 12px;
 
-    background: #ffffff;
-    border: 1px solid #e5ebe7;
+    background: var(--card-bg, #ffffff);
+    border: 1px solid var(--line, #e5ebe7);
     border-radius: 16px;
 
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
@@ -605,7 +629,7 @@
     height: 44px;
     flex-shrink: 0;
 
-    background: #e8f4ec;
+    background: var(--green-bg, #e8f4ec);
     border-radius: 12px;
 
     font-size: 22px;
@@ -619,20 +643,26 @@
 .schedule-medication-name {
     font-size: 16px;
     font-weight: 600;
-    color: #263b30;
+    color: var(--text, #263b30);
 }
 
 .schedule-medication-dosage {
     margin-top: 4px;
     font-size: 14px;
-    color: #75847b;
+    color: var(--muted, #75847b);
 }
 
 .schedule-medication-time {
     font-size: 15px;
     font-weight: 600;
-    color: #34794f;
-    white-space: nowrap;
+    color: var(--green-text, #34794f);
+
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+    line-height: 1.5;
+
+    max-width: 100%;
 }
 
 /* Группировка лекарств в расписании */
@@ -655,7 +685,7 @@
 
     font-size: 17px;
     font-weight: 600;
-    color: #34483b;
+    color: var(--text, #34483b);
 }
 
 .schedule-group-count {
@@ -667,8 +697,8 @@
     height: 26px;
     padding: 0 8px;
 
-    background: #e8f4ec;
-    color: #34794f;
+    background: var(--green-bg, #e8f4ec);
+    color: var(--green-text, #34794f);
 
     border-radius: 20px;
 
@@ -690,8 +720,8 @@
     border: 1px solid #75bd91;
     border-radius: 10px;
 
-    background: #e8f4ec;
-    color: #34794f;
+    background: var(--green-bg, #e8f4ec);
+    color: var(--green-text, #34794f);
 
     font-size: 13px;
     font-weight: 600;
@@ -710,4 +740,906 @@
     background: #34794f;
     border-color: #34794f;
     color: #ffffff;
+}
+
+/* ================================
+   Склад лекарств
+================================ */
+
+.stock-summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.stock-summary-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    min-width: 0;
+    padding: 16px 8px;
+
+    background: var(--card-bg, #ffffff);
+    border: 1px solid var(--line, #e5ebe7);
+    border-radius: 16px;
+}
+
+.stock-summary-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--green-text, #287345);
+}
+
+.stock-summary-label {
+    font-size: 11px;
+    color: var(--muted, #78857c);
+    text-align: center;
+}
+
+#inventoryMedicationList {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Карточки препаратов на складе */
+
+.inventory-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    padding: 16px;
+
+    background: var(--card-bg, #ffffff);
+    border: 1px solid var(--line, #e5ebe7);
+    border-radius: 16px;
+}
+
+.inventory-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.inventory-card-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text, #263b2e);
+}
+
+.inventory-card-details {
+    font-size: 13px;
+    color: var(--muted, #78857c);
+}
+
+.inventory-card-stock {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--green-text, #287345);
+}
+
+.inventory-card-stock.low {
+    color: var(--warning-text, #c18424);
+}
+
+.inventory-card-stock.empty {
+    color: var(--danger-text, #c44747);
+}
+
+.inventory-card-status {
+    align-self: flex-start;
+    padding: 5px 9px;
+
+    border-radius: 8px;
+    background: var(--green-bg, #e9f5ed);
+
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--green-text, #287345);
+}
+
+.inventory-card-status.low {
+    background: var(--warning-bg, #fff3dc);
+    color: var(--warning-text, #a56a13);
+}
+
+.inventory-card-status.empty {
+    background: var(--danger-bg, #fdeaea);
+    color: var(--danger-text, #b63838);
+}
+
+.inventory-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    padding-top: 10px;
+    border-top: 1px solid var(--line, #edf0ed);
+}
+
+.inventory-card-actions button {
+    flex: 1;
+    min-width: 90px;
+
+    padding: 9px 10px;
+
+    border: 1px solid var(--line, #dce7df);
+    border-radius: 9px;
+    background: var(--field-bg, #f7faf8);
+
+    color: var(--green-text, #287345);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Отображение активного модального окна */
+.modal.active {
+    display: flex !important;
+}
+
+/* Правильное расположение полей формы склада */
+#inventoryMedicationForm label {
+    display: block;
+    margin: 14px 0 6px;
+}
+
+#inventoryMedicationForm input,
+#inventoryMedicationForm select {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 12px;
+}
+
+#inventoryMedicationForm button {
+    margin-top: 12px;
+    width: 100%;
+}
+
+
+/* Форма создания расписания */
+
+#medicationScheduleForm {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+#medicationScheduleForm > label,
+#medicationScheduleForm .form-group > label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text, #26352b);
+    margin-top: 5px;
+}
+
+#medicationScheduleForm input:not([type="checkbox"]),
+#medicationScheduleForm select {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 14px;
+    border: 1px solid var(--line, #dfe7e1);
+    border-radius: 12px;
+    font-size: 16px;
+    font-family: inherit;
+    background: var(--field-bg, #f8faf8);
+    color: var(--text, #1d2922);
+    box-sizing: border-box;
+}
+
+#medicationScheduleForm input:focus,
+#medicationScheduleForm select:focus {
+    outline: none;
+    border-color: #287345;
+    box-shadow: 0 0 0 3px rgba(40, 115, 69, 0.12);
+}
+
+#scheduleQuantityUnit {
+    margin-top: -6px;
+    font-size: 13px;
+    color: var(--muted, #68776d);
+}
+
+
+#medicationScheduleForm input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: #287345;
+}
+
+/* Время приёма */
+
+#scheduleTimesContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.schedule-time-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.schedule-time-row input {
+    flex: 1;
+    min-width: 0;
+}
+
+.schedule-time-row button {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--danger-line, #f0d6d6);
+    border-radius: 10px;
+    background: var(--danger-bg, #fff5f5);
+    color: var(--danger-text, #b44444);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#addScheduleTimeButton {
+    min-height: 46px;
+    border: 1px dashed #287345;
+    border-radius: 12px;
+    background: var(--field-bg, #f2f8f3);
+    color: var(--green-text, #287345);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#medicationScheduleForm > button[type="submit"] {
+    width: 100%;
+    min-height: 50px;
+    margin-top: 8px;
+}
+
+#medicationScheduleModal .modal-actions button {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--line, #dfe7e1);
+    border-radius: 12px;
+    background: var(--neutral-bg, #f1f3f1);
+    color: var(--muted, #536057);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Стабильное положение нижней навигации */
+
+.bottom-nav {
+    z-index: 100;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+}
+
+/* Область просмотра календаря */
+.schedule-week-viewport {
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+    position: relative;
+    contain: layout paint;
+}
+
+.schedule-week-track {
+    display: flex;
+    width: 300%;
+    transform: translateX(-33.333333%);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.schedule-week-panel {
+    flex: 0 0 33.333333%;
+    width: 33.333333%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding-right: 6px;
+}
+
+.schedule-week-track.is-dragging {
+    transition: none;
+}
+
+/* Форма добавления препарата на склад */
+
+#inventoryMedicationForm {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#inventoryMedicationForm label {
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--muted, #536057);
+    margin-top: 8px;
+}
+
+#inventoryMedicationForm input,
+#inventoryMedicationForm select {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 1px solid var(--line, #dfe7e1);
+    border-radius: 14px;
+    background: var(--field-bg, #f8faf8);
+    color: var(--text, #1d2922);
+    font-family: inherit;
+    font-size: 16px;
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+}
+
+#inventoryMedicationForm input:focus,
+#inventoryMedicationForm select:focus {
+    border-color: #287345;
+    background: var(--card-bg, #ffffff);
+}
+
+#inventoryMedicationForm .save-button {
+    width: 100%;
+    min-height: 50px;
+    margin-top: 16px;
+    border-radius: 14px;
+}
+
+
+/* Смысловые блоки формы добавления препарата */
+
+#inventoryMedicationForm {
+    gap: 16px;
+}
+
+.inventory-form-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    padding: 16px;
+
+    background: var(--field-bg, #f8faf8);
+    border: 1px solid var(--line, #e5ebe7);
+    border-radius: 16px;
+}
+
+.inventory-form-section-title {
+    margin-bottom: 4px;
+
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--green-text, #287345);
+}
+
+#inventoryMedicationForm .inventory-form-section label {
+    margin: 6px 0 0;
+
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted, #536057);
+}
+
+#inventoryMedicationForm .inventory-form-section input,
+#inventoryMedicationForm .inventory-form-section select {
+    margin: 0;
+}
+
+#inventoryMedicationForm > .save-button {
+    margin-top: 0;
+}
+
+
+/* Двухколоночное расположение полей остатков */
+
+.inventory-form-fields-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.inventory-form-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 8px;
+}
+
+.inventory-form-field input {
+    min-width: 0;
+}
+
+/* Узкие экраны */
+
+@media (max-width: 360px) {
+    .inventory-form-fields-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+.inventory-form-field label {
+    min-height: 36px;
+    display: flex;
+    align-items: flex-end;
+}
+
+
+/* Пояснения к полям формы */
+
+.inventory-form-hint {
+    margin: 0;
+    padding: 0 2px;
+
+    font-size: 12px;
+    line-height: 1.5;
+    font-weight: 400;
+    color: var(--muted, #849087);
+}
+
+
+.inventory-form-section-title {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line, #e5ebe7);
+}
+
+
+/* Горизонтальные панели вкладки «Склад» */
+
+.stock-sections {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.stock-sections-viewport {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  transition: height 0.25s ease;
+    touch-action: pan-y;
+}
+
+
+.stock-sections-track {
+    display: flex;
+    width: 300%;
+  align-items: flex-start;
+    transform: translateX(0);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stock-sections-track.is-dragging {
+    transition: none;
+}
+
+
+.stock-panel {
+    flex: 0 0 33.333333%;
+    width: 33.333333%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding-right: 6px;
+}
+
+/* Переключатель разделов склада */
+
+.stock-tabs {
+    display: flex;
+    width: 100%;
+    gap: 6px;
+    padding: 5px;
+    margin-bottom: 16px;
+    background: var(--neutral-bg, #e9efeb);
+    border-radius: 14px;
+    box-sizing: border-box;
+}
+
+.stock-tab {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 6px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted, #64736a);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.stock-tab.active {
+    background: var(--card-bg, #ffffff);
+    color: var(--text, #263d30);
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+/* Поиск препаратов в разделах склада */
+
+.stock-search {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    box-sizing: border-box;
+
+    margin: 0 0 14px;
+    padding: 0 15px;
+
+    border: 1px solid var(--line, #dfe7e1);
+    border-radius: 13px;
+
+    background: var(--field-bg, #f8faf8);
+    color: var(--text, #1d2922);
+
+    font-family: inherit;
+    font-size: 15px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        background 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.stock-search::placeholder {
+    color: var(--muted, #929e95);
+}
+
+.stock-search:focus {
+    border-color: #287345;
+    background: var(--card-bg, #ffffff);
+    box-shadow: 0 0 0 3px rgba(40, 115, 69, 0.10);
+}
+
+/* Поле поиска с кнопкой очистки */
+
+.stock-search-wrapper {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+.stock-search-wrapper .stock-search {
+    padding-right: 44px;
+    margin-bottom: 14px;
+}
+
+.stock-search-clear {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+
+    display: none;
+    align-items: center;
+    justify-content: center;
+
+    width: 28px;
+    height: 28px;
+    padding: 0;
+
+    border: none;
+    border-radius: 50%;
+
+    background: var(--neutral-bg, #e9efeb);
+    color: var(--muted, #64736a);
+
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.stock-search-wrapper.has-value .stock-search-clear {
+    display: flex;
+}
+
+
+/* Кнопка редактирования расписания */
+
+.schedule-edit-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    align-self: center;
+
+    min-height: 38px;
+    padding: 0 13px;
+    margin-left: auto;
+
+    border: 1px solid var(--line, #d5e5da);
+    border-radius: 11px;
+
+    background: var(--field-bg, #f1f7f3);
+    color: var(--green-text, #287345);
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 650;
+
+    white-space: nowrap;
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.15s ease;
+}
+
+.schedule-edit-button:active {
+    background: var(--green-bg, #e2f0e6);
+    transform: scale(0.96);
+}
+
+.schedule-edit-button:focus-visible {
+    outline: 3px solid rgba(40, 115, 69, 0.2);
+    outline-offset: 2px;
+}
+
+
+/* Кнопка удаления расписания */
+
+.schedule-delete-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    align-self: center;
+
+    min-height: 38px;
+    padding: 0 13px;
+
+    border: 1px solid var(--danger-line, #f0d8d8);
+    border-radius: 11px;
+
+    background: var(--danger-bg, #fff5f5);
+    color: var(--danger-text, #c05252);
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 650;
+
+    white-space: nowrap;
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.15s ease;
+}
+
+.schedule-delete-button:active {
+    background: var(--danger-bg, #fbe5e5);
+    border-color: var(--danger-line, #e8c1c1);
+    transform: scale(0.96);
+}
+
+.schedule-delete-button:focus-visible {
+    outline: 3px solid rgba(192, 82, 82, 0.2);
+    outline-offset: 2px;
+}
+
+
+
+/* =========================================
+   Единое оформление складских форм
+   ========================================= */
+
+#replenishmentForm,
+#adjustmentForm,
+#editInventoryMedicationForm {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+/* Подписи полей */
+
+#replenishmentForm label,
+#adjustmentForm label,
+#editInventoryMedicationForm label {
+    display: block;
+    margin: 10px 0 2px;
+
+    color: var(--muted, #435449);
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: 0.1px;
+}
+
+/* Поля ввода и списки */
+
+#replenishmentForm input,
+#replenishmentForm select,
+#adjustmentForm input,
+#adjustmentForm select,
+#editInventoryMedicationForm input,
+#editInventoryMedicationForm select {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    box-sizing: border-box;
+
+    padding: 0 14px;
+
+    border: 1px solid var(--line, #dce7df);
+    border-radius: 12px;
+
+    background: var(--field-bg, #f8faf8);
+    color: var(--text, #263b2d);
+
+    font-family: inherit;
+    font-size: 15px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        background 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+/* Фокус */
+
+#replenishmentForm input:focus,
+#replenishmentForm select:focus,
+#adjustmentForm input:focus,
+#adjustmentForm select:focus,
+#editInventoryMedicationForm input:focus,
+#editInventoryMedicationForm select:focus {
+    border-color: #70a985;
+    background: var(--card-bg, #ffffff);
+    box-shadow: 0 0 0 3px rgba(40, 115, 69, 0.10);
+}
+
+/* Поля с названием препарата */
+
+#replenishmentForm input[readonly],
+#adjustmentForm input[readonly] {
+    background: var(--neutral-bg, #edf3ee);
+    color: var(--muted, #607466);
+    border-color: var(--line, #e0e9e2);
+}
+
+/* Кнопки сохранения */
+
+#replenishmentForm .save-button,
+#adjustmentForm .save-button,
+#editInventoryMedicationForm .save-button {
+    width: 100%;
+    min-height: 50px;
+
+    margin-top: 16px;
+    padding: 12px 16px;
+
+    border: none;
+    border-radius: 14px;
+
+    background: #287345;
+    color: #ffffff;
+
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        transform 0.15s ease;
+}
+
+#replenishmentForm .save-button:active,
+#adjustmentForm .save-button:active,
+#editInventoryMedicationForm .save-button:active {
+    background: #205c38;
+    transform: scale(0.98);
+}
+
+#replenishmentForm .save-button:focus-visible,
+#adjustmentForm .save-button:focus-visible,
+#editInventoryMedicationForm .save-button:focus-visible {
+    outline: 3px solid rgba(40, 115, 69, 0.2);
+    outline-offset: 3px;
+}
+
+/* Адаптация для узких экранов */
+
+@media (max-width: 380px) {
+    #replenishmentForm input,
+    #replenishmentForm select,
+    #adjustmentForm input,
+    #adjustmentForm select,
+    #editInventoryMedicationForm input,
+    #editInventoryMedicationForm select {
+        font-size: 14px;
+    }
+}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --page-bg: #151d18;
+    --card-bg: #202c24;
+    --field-bg: #25332a;
+    --neutral-bg: #29382f;
+    --green-bg: #293f31;
+    --warning-bg: #443722;
+    --danger-bg: #422b2b;
+    --progress-bg: #253a2d;
+    --text: #e4eee7;
+    --muted: #afc1b5;
+    --green-text: #a3d8b1;
+    --warning-text: #efcb87;
+    --danger-text: #f3aaaa;
+    --line: #3d5042;
+    --danger-line: #644344;
+    --text-secondary: #afc1b5;
+    --bg-secondary: #29382f;
+}
+
+.settings-card,
+.settings-form {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+
+.settings-card {
+    margin-bottom: 14px;
+    padding: 18px;
+    border: 1px solid var(--line, #e5ebe7);
+    border-radius: 18px;
+    background: var(--card-bg, #ffffff);
+}
+
+.settings-card h3 {
+    font-size: 16px;
+}
+
+.settings-card h3:not(:first-child) {
+    margin-top: 8px;
+}
+
+.settings-card label,
+.settings-card p {
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.settings-card p {
+    color: var(--muted, #64736a);
+}
+
+.settings-card input:not([type="checkbox"]),
+.settings-card select {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line, #dfe7e1);
+    border-radius: 12px;
+    background: var(--field-bg, #f8faf8);
+    color: var(--text, #1d2922);
+    font: inherit;
+}
+
+.settings-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.settings-card .delete-button {
+    justify-self: start;
 }

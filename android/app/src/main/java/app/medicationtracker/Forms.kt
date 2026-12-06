@@ -76,19 +76,23 @@ internal fun MedicationEditor(preferences: Preferences, old: Medication?, close:
     var unit by remember { mutableStateOf(old?.unit ?: Tracker.forms.getValue(form).second.first()) }
     var quantity by remember { mutableStateOf("0") }
     var threshold by remember { mutableStateOf(old?.warningThreshold?.let(::amount) ?: preferences.stockThreshold.toString()) }
+    var packageSize by remember { mutableStateOf(old?.packageQuantity?.let(::amount).orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
     val formRule = Tracker.forms[form]
     EditDialog(if (old == null) "Новый препарат" else "Изменить препарат", close, accept = {
         val initial = number(quantity)
         val limit = number(threshold)
         val mode = old?.trackingMode ?: formRule?.first.orEmpty()
+        val pack = number(packageSize)
         if (name.isBlank() || limit == null || initial == null || limit < 0 || initial < 0 ||
             (mode != "precise" && (limit % 1 != 0.0 || initial % 1 != 0.0))) {
             error = "Укажи название и корректные количества для выбранного режима."
+        } else if (packageSize.isNotBlank() && (pack == null || pack <= 0 || (mode != "precise" && pack % 1 != 0.0))) {
+            error = "Укажи положительное количество в упаковке или оставь поле пустым."
         } else {
             val item = old?.copy(name = name, warningThreshold = limit)
                 ?: Tracker.newMedication(name, form, mode, unit, limit)
-            save { Tracker.saveMedication(it, item, initial) }
+            save { Tracker.saveMedication(it, item.copy(packageQuantity = pack), initial) }
         }
     }) {
         Input("Название", name, { name = it })
@@ -105,6 +109,7 @@ internal fun MedicationEditor(preferences: Preferences, old: Medication?, close:
             Hint("${old.form} · ${old.unit}")
         }
         Input("Порог предупреждения", threshold, { threshold = it }, numeric = true)
+        Input("Количество в упаковке ($unit)", packageSize, { packageSize = it }, numeric = true)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }

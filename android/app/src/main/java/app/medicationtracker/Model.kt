@@ -24,7 +24,8 @@ data class Medication(
     val id: String, val name: String, val form: String, val trackingMode: String,
     val quantity: Double, val unit: String, val warningThreshold: Double,
     val createdAt: String, val updatedAt: String, val archived: Boolean = false,
-    val archivedAt: String? = null
+    val archivedAt: String? = null,
+    val packageQuantity: Double? = null
 )
 
 data class DoseTime(val id: String, val time: String)
@@ -123,6 +124,10 @@ object Tracker {
             }
             Instant.parse(item.createdAt)
             Instant.parse(item.updatedAt)
+            require(item.packageQuantity == null ||
+                (item.packageQuantity > 0 && validQuantity(item.packageQuantity, item.trackingMode))) {
+                "Некорректное количество в упаковке."
+            }
         }
         require(data.schedules.map { it.id }.toSet().size == data.schedules.size) { "Повторяющиеся ID расписаний." }
         for (schedule in data.schedules) {
@@ -193,11 +198,7 @@ object Tracker {
         val planned = data.schedules.asSequence().filter { it.active && day >= it.startDate &&
             (it.endDate == null || day <= it.endDate) && date.dayOfWeek.value in it.days }.flatMap { schedule ->
             val item = items[schedule.medicationId]?.takeUnless { it.archived } ?: return@flatMap emptySequence()
-            schedule.times.asSequence().map { time ->
-                val id = "${schedule.id}:${time.id}:$day"
-                Event(id, schedule.id, time.id, item.id, day, time.time,
-                    Snapshot(item.name, item.form, schedule.dosage, schedule.quantityPerIntake, item.unit, item.trackingMode), records[id])
-            }
+            schedule.times.asSequence().map { eventForDose(item, schedule, it, day, records) }
         }.associateBy { it.id }.toMutableMap()
         if (history) {
             for (record in records.values) {
@@ -208,11 +209,21 @@ object Tracker {
         return planned.values.sortedWith(compareBy(Event::time, { it.snapshot.name }, Event::id))
     }
 
+    internal fun eventForDose(
+        item: Medication, schedule: Schedule, time: DoseTime, day: String, records: Map<String, Intake>
+    ): Event {
+        val id = "${schedule.id}:${time.id}:$day"
+        return Event(id, schedule.id, time.id, item.id, day, time.time,
+            Snapshot(item.name, item.form, schedule.dosage, schedule.quantityPerIntake, item.unit, item.trackingMode),
+            records[id])
+    }
+
     fun saveMedication(data: TrackerData, item: Medication, initialQuantity: Double = 0.0): TrackerData {
         val previous = data.inventory.find { it.id == item.id }
         if (previous != null) {
             return data.copy(inventory = data.inventory.map { if (it.id == item.id)
-                it.copy(name = item.name.trim(), warningThreshold = item.warningThreshold, updatedAt = now()) else it })
+                it.copy(name = item.name.trim(), warningThreshold = item.warningThreshold,
+                    packageQuantity = item.packageQuantity, updatedAt = now()) else it })
         }
         require(validQuantity(initialQuantity, item.trackingMode)) { "Проверьте начальный остаток." }
         val next = data.copy(inventory = data.inventory + item.copy(quantity = 0.0))

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -42,10 +43,13 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -87,6 +91,7 @@ private enum class Page(val key: String, val title: String, val symbol: String) 
 @Composable
 private fun TrackerApp(activity: MainActivity, repository: TrackerRepository) {
     var data by remember { mutableStateOf<TrackerData?>(null) }
+    ObserveBackgroundSync(activity) { data = it }
     var activePage by rememberSaveable { mutableStateOf<Page?>(null) }
     var historyKey by rememberSaveable { mutableStateOf<String?>(null) }
     var settingsGeneration by remember { mutableIntStateOf(0) }
@@ -94,6 +99,15 @@ private fun TrackerApp(activity: MainActivity, repository: TrackerRepository) {
     val schedulePager = rememberPagerState { 2 }
     val stockPager = rememberPagerState { 3 }
     val pageState = rememberSaveableStateHolder()
+    var forecastOpen by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = forecastOpen) { forecastOpen = false }
+    val localTime by produceState(LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)) {
+        while (true) {
+            val currentTime = LocalDateTime.now()
+            value = currentTime.truncatedTo(ChronoUnit.MINUTES)
+            delay((60L - currentTime.second) * 1_000 - currentTime.nano / 1_000_000)
+        }
+    }
     var working by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -208,7 +222,7 @@ private fun TrackerApp(activity: MainActivity, repository: TrackerRepository) {
         large = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
     )) {
         Scaffold(containerColor = colors.background, snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
-            Column(Modifier.fillMaxWidth().background(colors.surface).navigationBarsPadding()) {
+            if (!forecastOpen) Column(Modifier.fillMaxWidth().background(colors.surface).navigationBarsPadding()) {
                 HorizontalDivider(color = colors.outlineVariant)
                 Row(Modifier.selectableGroup().padding(vertical = 5.dp)) {
                     for (page in Page.entries) {
@@ -237,9 +251,15 @@ private fun TrackerApp(activity: MainActivity, repository: TrackerRepository) {
                 Box(Modifier.padding(insets).padding(24.dp)) { CircularProgressIndicator() }
                 return@Scaffold
             }
-            val today = LocalDate.now()
+            val today = localTime.toLocalDate()
             val page = activePage ?: return@Scaffold
             val modifier = Modifier.fillMaxSize().padding(insets)
+            if (forecastOpen) {
+                pageState.SaveableStateProvider("forecast") {
+                    PageList(modifier.navigationBarsPadding(), ForecastScreen(current, localTime) { forecastOpen = false })
+                }
+                return@Scaffold
+            }
             when (page) {
                 Page.Schedule, Page.Stock -> {
                     val pager = if (page == Page.Schedule) schedulePager else stockPager
@@ -252,11 +272,16 @@ private fun TrackerApp(activity: MainActivity, repository: TrackerRepository) {
                             SectionTabs(labels, pager.currentPage) { index ->
                                 scope.launch { pager.animateScrollToPage(index) }
                             }
+                            if (page == Page.Schedule) {
+                                OutlinedButton(onClick = { forecastOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Потребность в препаратах")
+                                }
+                            }
                         }
                         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { it }) { panel ->
                             pageState.SaveableStateProvider("${page.key}:$panel") {
                                 val content = when {
-                                    page == Page.Stock -> StockScreen(current, panel, ::update)
+                                    page == Page.Stock -> StockScreen(current, panel, localTime, ::update)
                                     panel == 0 -> ScheduleCalendar(current, today, LocalDate.parse(scheduleDay)) {
                                         scheduleDay = it.toString()
                                     }
@@ -282,6 +307,7 @@ private fun TrackerApp(activity: MainActivity, repository: TrackerRepository) {
                             {
                                 item("settings:$settingsGeneration") {
                                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        LocalServerSettings(activity) { data = it }
                                         PreferencesScreen(current.settings, working,
                                     applyApplication = { change ->
                                         scope.launch {

@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <application android:usesCleartextTraffic="false">
+        <service android:name=".ProfileSyncJob" android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="true" />
+        <activity android:name=".YandexCallbackActivity" android:exported="true" android:noHistory="true">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${yandexCallbackHost}" android:path="/oauth/yandex/callback" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

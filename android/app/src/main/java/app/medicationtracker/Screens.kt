@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -283,7 +284,7 @@ internal fun SectionTabs(labels: List<String>, tab: Int, selectTab: (Int) -> Uni
 }
 
 @Composable
-internal fun StockScreen(data: TrackerData, tab: Int, update: Update): LazyListScope.() -> Unit {
+internal fun StockScreen(data: TrackerData, tab: Int, now: LocalDateTime, update: Update): LazyListScope.() -> Unit {
     var search by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable(stateSaver = StockFilter.Saver) { mutableStateOf(StockFilter()) }
     var filterOpen by remember { mutableStateOf(false) }
@@ -291,6 +292,10 @@ internal fun StockScreen(data: TrackerData, tab: Int, update: Update): LazyListS
     var edit by remember { mutableStateOf<Medication?>(null) }
     var archive by remember { mutableStateOf<Medication?>(null) }
     var stockAction by remember { mutableStateOf<Pair<Medication, String>?>(null) }
+    val planned = if (tab == 0) forecastResults(
+        data, now, ForecastRange(now.toLocalDate(), end = null), includePast = false
+    ) else null
+    val byMedication = remember(planned) { planned?.associateBy { it.medication.id } }
     if (add || edit != null) MedicationEditor(data.settings, edit, { add = false; edit = null }) { transform ->
         update(transform); add = false; edit = null
     }
@@ -368,6 +373,11 @@ internal fun StockScreen(data: TrackerData, tab: Int, update: Update): LazyListS
                 if (item.archived) {
                     OutlinedButton(onClick = { archive = item }) { Text("Восстановить") }
                 } else {
+                    if (byMedication != null) {
+                        val row = byMedication[item.id]
+                        if (row != null) StockForecastBlock(row)
+                        else Hint("Прогноз: нет предстоящих приёмов.")
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         FilledTonalButton(onClick = { stockAction = item to "replenishment" }) { Text("Пополнить") }
                         OutlinedButton(onClick = { stockAction = item to "manual_adjustment" }) { Text("Корректировать") }

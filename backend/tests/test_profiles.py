@@ -1,0 +1,256 @@
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import pytest
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, func, make_url, update
+from sqlalchemy.orm import Session
+
+from tracker_api.main import create_app
+from tracker_api.models import AccessSession, Base, LoginChallenge, User
+from tracker_api.sessions import issue_session, token_digest
+from tracker_api import federated
+
+
+@pytest.fixture
+def postgresql():
+    url = make_url(os.environ["TEST_DATABASE_URL"])
+    if url.get_backend_name() != "postgresql":
+        pytest.fail("Integration tests require a dedicated PostgreSQL test database.")
+    admin = create_engine(url)
+    schema = f"tracker_test_{uuid4().hex}"
+    scoped_url = url.update_query_dict({"options": f"-c search_path={schema}"})
+    engine = create_engine(scoped_url)
+    try:
+        with admin.begin() as db:
+            db.exec_driver_sql(f"CREATE SCHEMA {schema}")
+        config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+        with engine.begin() as db:
+            config.attributes["connection"] = db
+            command.upgrade(config, "head")
+        yield scoped_url.render_as_string(hide_password=False), engine
+    finally:
+        engine.dispose()
+        with admin.begin() as db:
+            db.exec_driver_sql(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+        admin.dispose()
+
+
+def account(engine, lifetime=timedelta(hours=1)):
+    with Session(engine) as db, db.begin():
+        user = User()
+        db.add(user)
+        token = issue_session(db, user, lifetime=lifetime)
+        return str(user.id), token
+
+
+def headers(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_profiles_are_isolated_between_accounts(postgresql):
+    url, engine = postgresql
+    first_id, first_token = account(engine)
+    second_id, second_token = account(engine)
+    first, second = headers(first_token), headers(second_token)
+
+    with TestClient(create_app(url)) as api:
+        assert api.get("/v1/me", headers=first).json() == {"id": first_id}
+        assert api.get("/v1/me", headers=second).json() == {"id": second_id}
+        a = api.post("/v1/profiles", headers=first, json={"name": "First profile"})
+        b = api.post("/v1/profiles", headers=second, json={"name": "Second profile"})
+        assert a.status_code == b.status_code == 201
+        assert api.get("/v1/profiles", headers=first).json() == [a.json()]
+        assert api.get("/v1/profiles", headers=second).json() == [b.json()]
+
+        path = f"/v1/profiles/{a.json()['id']}"
+        assert api.get(path, headers=second).status_code == 404
+        assert api.patch(path, headers=second, json={"name": "Foreign edit"}).status_code == 404
+        assert api.get(path, headers=first).json() == a.json()
+        renamed = api.patch(path, headers=first, json={"name": " Updated profile "})
+        assert renamed.status_code == 200
+        assert renamed.json()["name"] == "Updated profile"
+        spoofed = api.post("/v1/profiles", headers=second, json={"name": "Wrong owner", "user_id": first_id})
+        assert spoofed.status_code == 422
+        assert api.get("/v1/profiles", headers=second).json() == [b.json()]
+
+
+def test_snapshot_sync_preserves_data_and_serializes_writers(postgresql):
+    url, engine = postgresql
+    owner_id, owner_token = account(engine)
+    _, outsider_token = account(engine)
+    with Session(engine) as db, db.begin():
+        device_token = issue_session(db, db.get_one(User, UUID(owner_id)), lifetime=timedelta(hours=1))
+    owner, device, outsider = map(headers, (owner_token, device_token, outsider_token))
+    data = {"version": 2, "inventory": [{"id": "demo", "quantity": 1.5}], "schedules": [],
+            "inventoryHistory": [], "medicationHistory": {}}
+    with TestClient(create_app(url)) as api:
+        profile_id = api.post("/v1/profiles", headers=owner, json={"name": "Sync test"}).json()["id"]
+        path = f"/v1/profiles/{profile_id}/snapshot"
+        assert api.get(path, headers=device).json() == {"revision": 0, "snapshot": None}
+        assert api.get(path, headers=outsider).status_code == 404
+        write = {"revision": 0, "snapshot": json.dumps(data)}
+        assert api.put(path, headers=outsider, json=write).status_code == 404
+        assert api.put(path, headers=owner, json={**write, "snapshot": "{}"}).status_code == 422
+        assert api.put(path, headers=owner, json=write).json() == {**write, "revision": 1}
+        assert api.get(path, headers=device).json() == {**write, "revision": 1}
+
+        def update_device(auth, quantity):
+            updated = {**data, "inventory": [{"id": "demo", "quantity": quantity}]}
+            return api.put(path, headers=auth, json={"revision": 1, "snapshot": json.dumps(updated)})
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(update_device, owner, 2.5)
+            second = pool.submit(update_device, device, 3.5)
+            results = [first.result(), second.result()]
+        assert sorted(response.status_code for response in results) == [200, 409]
+        assert api.get(path, headers=device).json() == next(result.json() for result in results if result.is_success)
+        assert api.get(path, headers=device).json()["revision"] == 2
+
+
+def test_sessions_expire_and_can_be_revoked(postgresql):
+    url, engine = postgresql
+    _, token = account(engine)
+    _, expired = account(engine, lifetime=timedelta(seconds=-1))
+
+    with Session(engine) as db:
+        assert db.get(AccessSession, token) is None
+        assert db.get(AccessSession, token_digest(token)) is not None
+
+    with TestClient(create_app(url)) as api:
+        assert api.get("/v1/profiles").status_code == 401
+        assert api.get("/v1/profiles", headers=headers("invalid")).status_code == 401
+        assert api.get("/v1/profiles", headers=headers(expired)).status_code == 401
+        assert api.get("/v1/profiles", headers=headers(token)).status_code == 200
+        assert api.delete("/v1/session", headers=headers(token)).status_code == 204
+        assert api.get("/v1/profiles", headers=headers(token)).status_code == 401
+
+
+def test_health_checks_and_migration_match_models(postgresql):
+    url, engine = postgresql
+    with engine.connect() as db:
+        assert compare_metadata(MigrationContext.configure(db), Base.metadata) == []
+    with TestClient(create_app(url)) as api:
+        for path in ("/health/live", "/health/ready"):
+            response = api.get(path)
+            assert response.status_code == 200
+            assert response.json() == {"status": "ok"}
+
+
+def test_google_login_proof_nonce_replay_and_stable_identity(postgresql, monkeypatch):
+    url, engine = postgresql
+    monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", "google-server-test")
+    claims = {"sub": "verified-user", "email": "same@example.test"}
+
+    def verify(token, request, audience):
+        assert audience == "google-server-test"
+        assert token == "provider-token"
+        return claims
+
+    monkeypatch.setattr(federated.id_token, "verify_oauth2_token", verify)
+    path = "/v1/auth/google"
+    with TestClient(create_app(url)) as api:
+        expired = api.post(path + "/start").json()
+        with engine.begin() as db:
+            db.execute(update(LoginChallenge).values(expires_at=func.now()))
+        assert api.post(path + "/exchange", json={
+            "state": expired["state"], "proof": expired["proof"], "credential": "provider-token",
+        }).status_code == 401
+        start = api.post(path + "/start").json()
+        assert start["client_id"] == "google-server-test"
+        claims["nonce"] = start["state"]
+        payload = {"state": start["state"], "proof": start["proof"], "credential": "provider-token"}
+        assert api.post(path + "/exchange", json={**payload, "proof": "x" * 43}).status_code == 401
+        first = api.post(path + "/exchange", json=payload)
+        assert first.status_code == 200
+        assert first.headers["Cache-Control"] == "no-store"
+        first_user = api.get("/v1/me", headers=headers(first.json()["access_token"])).json()
+        assert api.post(path + "/exchange", json=payload).status_code == 401
+
+        next_login = api.post(path + "/start").json()
+        payload.update(state=next_login["state"], proof=next_login["proof"])
+        assert api.post(path + "/exchange", json=payload).status_code == 401
+
+        valid = api.post(path + "/start").json()
+        claims["nonce"] = valid["state"]
+        again = api.post(path + "/exchange", json={**valid, "credential": "provider-token", "authorization_url": None})
+        assert again.status_code == 422
+        second = api.post(path + "/exchange", json={
+            "state": valid["state"], "proof": valid["proof"], "credential": "provider-token",
+        })
+        assert second.status_code == 200
+        assert api.get("/v1/me", headers=headers(second.json()["access_token"])).json() == first_user
+
+
+def test_yandex_pkce_audience_and_separate_provider_accounts(postgresql, monkeypatch):
+    from urllib.parse import parse_qs, urlparse
+    from base64 import urlsafe_b64encode
+    from hashlib import sha256
+
+    import httpx
+
+    url, _ = postgresql
+    monkeypatch.setenv("YANDEX_OAUTH_CLIENT_ID", "yandex-test")
+    monkeypatch.setenv("YANDEX_OAUTH_REDIRECT_URI", "https://tracker.example.test/yandex")
+    monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", "google-test")
+    google_claims = {"sub": "shared-subject", "email": "same@example.test"}
+    monkeypatch.setattr(federated.id_token, "verify_oauth2_token", lambda *args: google_claims)
+    returned_client = "other-client"
+
+    class YandexClient:
+        def __init__(self, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def post(self, url, *, data):
+            assert url == "https://oauth.yandex.ru/token"
+            assert data["code_verifier"] == auth["proof"]
+            return httpx.Response(200, json={"access_token": "synthetic-provider-token"},
+                                  request=httpx.Request("POST", url))
+
+        def get(self, url, *, params, headers):
+            assert url == "https://login.yandex.ru/info"
+            assert headers["Authorization"] == "OAuth synthetic-provider-token"
+            return httpx.Response(200, json={"id": "shared-subject", "client_id": returned_client,
+                                            "default_email": "same@example.test"},
+                                  request=httpx.Request("GET", url))
+
+    with TestClient(create_app(url)) as api:
+        google = api.post("/v1/auth/google/start").json()
+        google_claims["nonce"] = google["state"]
+        first = api.post("/v1/auth/google/exchange", json={
+            "state": google["state"], "proof": google["proof"], "credential": "test",
+        })
+        first_user = api.get("/v1/me", headers=headers(first.json()["access_token"])).json()
+        # Replace only the federated module's outbound HTTP client.
+        monkeypatch.setattr(federated, "httpx", type("Outbound", (), {
+            "Client": YandexClient, "RequestError": httpx.RequestError, "HTTPStatusError": httpx.HTTPStatusError,
+        }))
+        auth = api.post("/v1/auth/yandex/start").json()
+        query = parse_qs(urlparse(auth["authorization_url"]).query)
+        expected = urlsafe_b64encode(sha256(auth["proof"].encode()).digest()).decode().rstrip("=")
+        assert query["code_challenge"] == [expected]
+        assert query["state"] == [auth["state"]]
+        payload = {"state": auth["state"], "proof": auth["proof"], "credential": "yandex-code"}
+        assert api.post("/v1/auth/yandex/exchange", json=payload).status_code == 401
+        returned_client = "yandex-test"
+        auth = api.post("/v1/auth/yandex/start").json()
+        success = api.post("/v1/auth/yandex/exchange", json={
+            "state": auth["state"], "proof": auth["proof"], "credential": "yandex-code",
+        })
+        assert success.status_code == 200
+        second_user = api.get("/v1/me", headers=headers(success.json()["access_token"])).json()
+        assert first_user != second_user

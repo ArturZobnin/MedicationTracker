@@ -55,9 +55,9 @@ docker compose exec -T -e TRACKER_ENV=development api python -m tracker_api.dev_
 
 ## Подготовка выпуска
 
-Для облачного релиза соберите AAB с параметрами `-PtrackerReleaseCloud=true`, `-PtrackerCloudUrl=https://<api>` и `-PtrackerYandexCallbackHost=<домен-возврата>`. В Windows команда начинается с `gradlew.bat :app:bundleRelease`. Пакет релиза — `app.medicationtracker`. В таком релизе доступен раздел «Облачная синхронизация», подключения идут по HTTPS. Сборка без `trackerReleaseCloud` использует локальный режим.
+Для облачного релиза соберите APK с параметрами `-PtrackerReleaseCloud=true`, `-PtrackerCloudUrl=https://<api>` и `-PtrackerYandexCallbackHost=<домен-возврата>`. В Windows команда начинается с `gradlew.bat :app:assembleRelease`. Пакет облачного релиза — `app.medicationtracker.cloud`. Раздел «Облачная синхронизация» использует HTTPS. Локальная версия сохраняет пакет `app.medicationtracker`.
 
-Перед закрытым тестом зарегистрируйте в Google OAuth Android-клиент для `app.medicationtracker` с SHA-1 сертификата **Play App Signing** и добавьте его Client ID в настройки API. Опубликуйте SHA-256 того же сертификата в Android App Links для `app.medicationtracker`. Сертификат ключа загрузки нужен для подписи AAB при отправке в Play. Для APK, устанавливаемого напрямую, Google OAuth и App Links используют сертификат подписи APK.
+Для APK, устанавливаемого напрямую или через RuStore с сохранением подписи, зарегистрируйте Android OAuth-клиент для `app.medicationtracker.cloud` с SHA-1 сертификата APK и добавьте его Client ID в настройки API. Опубликуйте SHA-256 того же сертификата в Android App Links. Храните ключ подписи за пределами репозитория и используйте его для последующих версий этого пакета.
 
 Проверьте обновление на устройстве, где предыдущая сборка имеет тот же пакет и подписана тем же установочным ключом. После установки сверьте существующую SQLite, вход, ручной и фоновый обмен и восстановление резервной копии на отдельной установке. Облачный debug APK использует отдельный пакет и отдельную базу.
 

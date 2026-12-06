@@ -42,6 +42,7 @@ android {
         }
         release {
             if (releaseCloud) {
+                applicationIdSuffix = ".cloud"
                 buildConfigField("String", "TRACKER_CLOUD_URL", "\"$trackerCloudUrl\"")
                 manifestPlaceholders["yandexCallbackHost"] = yandexCallbackHost
             }

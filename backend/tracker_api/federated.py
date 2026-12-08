@@ -116,8 +116,12 @@ def user_for_identity(db: Session, provider: Provider, subject: str) -> User:
 
 def add_login_routes(app: FastAPI, database: Callable) -> None:
     @app.post("/v1/auth/{provider}/start", response_model=LoginResponse)
-    def start(provider: Provider, db: Session = Depends(database)):
+    def start(provider: Provider, flow: Literal["default", "main"] = "default", db: Session = Depends(database)):
         client, redirect = provider_config(provider)
+        if provider == "yandex" and flow == "main":
+            redirect = os.getenv("YANDEX_OAUTH_MAIN_REDIRECT_URI")
+            if not redirect:
+                raise HTTPException(503, "Login provider unavailable")
         state, proof = token_urlsafe(32), token_urlsafe(32)
         db.execute(delete(LoginChallenge).where(LoginChallenge.expires_at <= func.now()))
         db.add(LoginChallenge(state_digest=token_digest(state), provider=provider,

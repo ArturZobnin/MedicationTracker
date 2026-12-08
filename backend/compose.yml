@@ -34,6 +34,7 @@ services:
       YANDEX_OAUTH_CLIENT_ID: ${YANDEX_OAUTH_CLIENT_ID:-}
       YANDEX_OAUTH_CLIENT_SECRET: ${YANDEX_OAUTH_CLIENT_SECRET:-}
       YANDEX_OAUTH_REDIRECT_URI: ${YANDEX_OAUTH_REDIRECT_URI:-}
+      YANDEX_OAUTH_MAIN_REDIRECT_URI: ${YANDEX_OAUTH_MAIN_REDIRECT_URI:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

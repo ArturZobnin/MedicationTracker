@@ -190,6 +190,25 @@ def test_google_login_proof_nonce_replay_and_stable_identity(postgresql, monkeyp
         assert api.get("/v1/me", headers=headers(second.json()["access_token"])).json() == first_user
 
 
+def test_yandex_main_callback_is_opt_in_and_keeps_existing_callback(postgresql, monkeypatch):
+    from urllib.parse import parse_qs, urlparse
+
+    url, _ = postgresql
+    monkeypatch.setenv("YANDEX_OAUTH_CLIENT_ID", "yandex-test")
+    monkeypatch.setenv("YANDEX_OAUTH_REDIRECT_URI", "https://tracker.example.test/oauth/yandex/callback")
+    monkeypatch.delenv("YANDEX_OAUTH_MAIN_REDIRECT_URI", raising=False)
+    path = "/v1/auth/yandex/start"
+    with TestClient(create_app(url)) as api:
+        assert api.post(path + "?flow=main").status_code == 503
+        monkeypatch.setenv("YANDEX_OAUTH_MAIN_REDIRECT_URI", "https://tracker.example.test/oauth/yandex/main/callback")
+        for mode, suffix in (("default", "callback"), ("main", "main/callback")):
+            response = api.post(path + f"?flow={mode}")
+            assert response.status_code == 200
+            query = parse_qs(urlparse(response.json()["authorization_url"]).query)
+            assert query["redirect_uri"] == [f"https://tracker.example.test/oauth/yandex/{suffix}"]
+            assert query["code_challenge_method"] == ["S256"]
+
+
 def test_yandex_pkce_audience_and_separate_provider_accounts(postgresql, monkeypatch):
     from urllib.parse import parse_qs, urlparse
     from base64 import urlsafe_b64encode

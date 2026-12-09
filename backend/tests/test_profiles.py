@@ -1,5 +1,6 @@
 import json
 import os
+from decimal import Decimal
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
@@ -181,6 +182,46 @@ def test_household_invitation_links_existing_person_once(postgresql):
         assert changed.status_code == 200
         assert changed.json()["owner_can_read"] is True
         assert api.get("/v1/households", headers=winner).json()[0]["is_owner"] is False
+
+
+def test_household_stock_is_shared_and_intake_retries_are_atomic(postgresql):
+    url, engine = postgresql
+    _, owner_token = account(engine)
+    _, member_token = account(engine)
+    _, outsider_token = account(engine)
+    owner, resident, outsider = map(headers, (owner_token, member_token, outsider_token))
+    with TestClient(create_app(url)) as client:
+        home = client.post("/v1/households", json={"name": "Home", "owner_name": "Owner"}, headers=owner).json()
+        root = f"/v1/households/{home['id']}"
+        person = client.post(f"{root}/people", json={"name": "Resident"}, headers=owner).json()
+        code = client.post(f"{root}/people/{person['id']}/invite", headers=owner).json()["code"]
+        assert client.post("/v1/household-invitations/claim", json={"code": code}, headers=resident).status_code == 200
+        stock = {"name": "Example", "unit": "ml", "tracking_mode": "precise", "quantity": "0.3"}
+        assert client.put(f"{root}/stock/item", json=stock, headers=resident).status_code == 404
+        assert client.put(f"{root}/stock/item", json=stock, headers=owner).status_code == 200
+        assert client.get(f"{root}/stock", headers=outsider).status_code == 404
+        payload = {"person_id": person["id"], "event_id": "morning", "medication_id": "item", "quantity": "0.1"}
+        confirm_url = f"{root}/stock-intakes"
+        assert client.post(confirm_url, json=payload, headers=owner).status_code == 403
+        assert client.put(f"{root}/delegation", json={"owner_can_read": True, "owner_can_mark": True},
+                          headers=resident).status_code == 200
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(lambda auth: client.post(confirm_url, json=payload, headers=auth), (owner, resident)))
+        assert [response.status_code for response in responses] == [200, 200]
+        assert all(Decimal(response.json()["quantity"]) == Decimal("0.2") for response in responses)
+        assert Decimal(client.put(f"{root}/stock/item", json=stock, headers=owner).json()["quantity"]) == Decimal("0.2")
+        assert client.post(confirm_url, json=payload | {"quantity": "0.2"}, headers=resident).status_code == 409
+        assert client.post(confirm_url, json=payload | {"event_id": "night", "quantity": "0.3"},
+                           headers=resident).status_code == 409
+        assert client.get(f"{root}/stock", headers=owner).json() == client.get(f"{root}/stock", headers=resident).json()
+        for mode in ("unit", "usage"):
+            assert client.put(f"{root}/stock/{mode}", json=stock | {"tracking_mode": mode, "quantity": 2},
+                              headers=owner).status_code == 200
+            mode_payload = payload | {"medication_id": mode, "event_id": mode}
+            assert client.post(confirm_url, json=mode_payload, headers=resident).status_code == 422
+            result = client.post(confirm_url, json=mode_payload | {"quantity": 1}, headers=resident)
+            assert result.status_code == 200
+            assert Decimal(result.json()["quantity"]) == (1 if mode == "unit" else 2)
 
 
 def test_sessions_expire_and_can_be_revoked(postgresql):

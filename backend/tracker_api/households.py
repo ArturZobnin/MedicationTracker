@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .household_stock import add_stock_routes
 from .models import AccessSession, Household, HouseholdInvite, HouseholdPerson, User
 from .sessions import token_digest
 
@@ -176,7 +177,7 @@ def add_household_routes(app: FastAPI, database: Callable, authenticated: Callab
         person = member(db, home_id, session.user_id)
         if person is None:
             raise HTTPException(404, "Household not found")
-        if db.get_one(Household, home_id).owner_id == session.user_id:
+        if db.get_one(Household, home_id, with_for_update=True).owner_id == session.user_id:
             raise HTTPException(409, "Owner permissions cannot be changed")
         if payload.owner_can_mark and not payload.owner_can_read:
             raise HTTPException(422, "Marking requires permission to view")
@@ -184,3 +185,5 @@ def add_household_routes(app: FastAPI, database: Callable, authenticated: Callab
         person.owner_can_mark = payload.owner_can_mark
         db.commit()
         return person_view(person)
+
+    add_stock_routes(app, database, authenticated, member, home_for_owner)

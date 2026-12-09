@@ -1,7 +1,8 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text, UniqueConstraint, false, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, ForeignKeyConstraint, Numeric, String, Text, UniqueConstraint, false, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -91,3 +92,28 @@ class HouseholdInvite(Base):
     person_id: Mapped[UUID] = mapped_column(ForeignKey("household_people.id", ondelete="CASCADE"), primary_key=True)
     digest: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class HouseholdStock(Base):
+    __tablename__ = "household_stock"
+
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"), primary_key=True)
+    medication_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    name: Mapped[str] = mapped_column(String(160))
+    unit: Mapped[str] = mapped_column(String(60))
+    tracking_mode: Mapped[str] = mapped_column(String(7))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(24, 12))
+
+
+class HouseholdStockIntake(Base):
+    __tablename__ = "household_stock_intakes"
+    __table_args__ = (ForeignKeyConstraint(
+        ["household_id", "medication_id"], ["household_stock.household_id", "household_stock.medication_id"],
+        name="fk_household_stock_intake_medication", ondelete="CASCADE",
+    ),)
+
+    household_id: Mapped[UUID] = mapped_column(primary_key=True)
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("household_people.id", ondelete="CASCADE"), primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    medication_id: Mapped[str] = mapped_column(String(100))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(24, 12))

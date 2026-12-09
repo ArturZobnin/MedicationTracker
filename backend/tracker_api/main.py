@@ -89,6 +89,11 @@ def create_app(database_url: str | None = None) -> FastAPI:
         if request.url.path.startswith("/v1/household-invitations/"):
             return JSONResponse({"detail": "Invalid invitation request"}, status_code=422,
                                 headers={"Cache-Control": "no-store"})
+        if request.url.path.startswith("/v1/households/") and (
+            "/stock/" in request.url.path or request.url.path.endswith("/stock-intakes")
+        ):
+            return JSONResponse({"detail": "Invalid stock request"}, status_code=422,
+                                headers={"Cache-Control": "no-store"})
         if request.url.path.endswith("/snapshot"):
             return JSONResponse({"detail": "Invalid snapshot request"}, status_code=422,
                                 headers={"Cache-Control": "no-store"})

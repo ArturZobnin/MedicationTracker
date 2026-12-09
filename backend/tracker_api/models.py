@@ -117,3 +117,13 @@ class HouseholdStockIntake(Base):
     event_id: Mapped[str] = mapped_column(String(255), primary_key=True)
     medication_id: Mapped[str] = mapped_column(String(100))
     quantity: Mapped[Decimal] = mapped_column(Numeric(24, 12))
+
+
+class HouseholdPersonState(Base):
+    __tablename__ = "household_person_states"
+
+    person_id: Mapped[UUID] = mapped_column(
+        ForeignKey("household_people.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[int] = mapped_column(BigInteger)
+    data: Mapped[str] = mapped_column(Text)

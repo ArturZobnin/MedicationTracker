@@ -41,6 +41,24 @@ def validate_quantity(quantity: Decimal, mode: str) -> None:
         raise HTTPException(422, "This tracking mode requires a whole quantity")
 
 
+def deduct_stock(db: Session, home_id: UUID, payload: StockIntake) -> HouseholdStock:
+    """Apply a deduction while the caller holds the household write lock."""
+    receipt = db.get(HouseholdStockIntake, (home_id, payload.person_id, payload.event_id))
+    if receipt is not None and (receipt.medication_id != payload.medication_id or receipt.quantity != payload.quantity):
+        raise HTTPException(409, "Intake already recorded with different details")
+    item = db.get(HouseholdStock, (home_id, payload.medication_id))
+    if item is None:
+        raise HTTPException(404, "Medication not found")
+    if receipt is None:
+        validate_quantity(payload.quantity, item.tracking_mode)
+        if item.tracking_mode != "usage":
+            if item.quantity < payload.quantity:
+                raise HTTPException(409, "Insufficient stock")
+            item.quantity -= payload.quantity
+        db.add(HouseholdStockIntake(household_id=home_id, **payload.model_dump()))
+    return item
+
+
 def add_stock_routes(app: FastAPI, database: Callable, authenticated: Callable, member: Callable,
                      home_for_owner: Callable) -> None:
     @app.get("/v1/households/{home_id}/stock")
@@ -80,19 +98,7 @@ def add_stock_routes(app: FastAPI, database: Callable, authenticated: Callable, 
         )
         if not can_mark:
             raise HTTPException(403, "Cannot confirm intakes for this person")
-        receipt = db.get(HouseholdStockIntake, (home_id, person.id, payload.event_id))
-        if receipt is not None and (receipt.medication_id != payload.medication_id or receipt.quantity != payload.quantity):
-            raise HTTPException(409, "Intake already recorded with different details")
-        item = db.get(HouseholdStock, (home_id, payload.medication_id))
-        if item is None:
-            raise HTTPException(404, "Medication not found")
-        if receipt is None:
-            validate_quantity(payload.quantity, item.tracking_mode)
-            if item.tracking_mode != "usage":
-                if item.quantity < payload.quantity:
-                    raise HTTPException(409, "Insufficient stock")
-                item.quantity -= payload.quantity
-            db.add(HouseholdStockIntake(household_id=home_id, **payload.model_dump()))
-            db.commit()
+        item = deduct_stock(db, home_id, payload)
+        db.commit()
         response.headers["Cache-Control"] = "no-store"
         return stock_view(item)

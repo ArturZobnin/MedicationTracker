@@ -94,6 +94,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
         ):
             return JSONResponse({"detail": "Invalid stock request"}, status_code=422,
                                 headers={"Cache-Control": "no-store"})
+        if request.url.path.startswith("/v1/households/") and request.url.path.endswith(("/state", "/state/intakes")):
+            return JSONResponse({"detail": "Invalid person data"}, status_code=422,
+                                headers={"Cache-Control": "no-store"})
         if request.url.path.endswith("/snapshot"):
             return JSONResponse({"detail": "Invalid snapshot request"}, status_code=422,
                                 headers={"Cache-Control": "no-store"})

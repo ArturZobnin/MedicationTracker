@@ -1,5 +1,6 @@
 import json
 import os
+from hashlib import sha256
 from decimal import Decimal
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -222,6 +223,76 @@ def test_household_stock_is_shared_and_intake_retries_are_atomic(postgresql):
             result = client.post(confirm_url, json=mode_payload | {"quantity": 1}, headers=resident)
             assert result.status_code == 200
             assert Decimal(result.json()["quantity"]) == (1 if mode == "unit" else 2)
+
+
+def test_person_state_stays_with_the_card_and_enforces_delegation(postgresql):
+    url, engine = postgresql
+    owner, resident, outsider = [headers(account(engine)[1]) for _ in range(3)]
+    with TestClient(create_app(url)) as client:
+        home = client.post("/v1/households", json={"name": "Home", "owner_name": "Owner"}, headers=owner).json()
+        root = f"/v1/households/{home['id']}"
+        person = client.post(f"{root}/people", json={"name": "Resident"}, headers=owner).json()
+        card = f"{root}/people/{person['id']}"
+        state = f"{card}/state"
+        data = {
+            "schedules": [{"id": "course", "medicationId": "item", "dosage": "1", "startDate": "2026-12-10",
+                           "times": [{"time": "09:00"}]}],
+            "history": [{"id": "intake", "scheduledDate": "2026-12-10", "scheduledTime": "09:00",
+                         "medicationSnapshot": {"name": "Test"}, "status": "taken"}],
+            "medication_names": {"item": "Test"},
+        }
+        payload = {"revision": 0, "data": data}
+        assert client.put(state, json=payload, headers=owner).json() == {"revision": 1}
+        assert client.get(state, headers=outsider).status_code == 404
+        code = client.post(f"{card}/invite", headers=owner).json()["code"]
+        assert client.post("/v1/household-invitations/claim", json={"code": code}, headers=resident).status_code == 200
+        assert client.get(state, headers=resident).json() == {"revision": 1, "data": data}
+        assert client.get(state, headers=owner).status_code == 403
+        delegation = f"{root}/delegation"
+        assert client.put(delegation, json={"owner_can_read": True, "owner_can_mark": True},
+                          headers=resident).status_code == 200
+        assert client.get(state, headers=owner).json()["data"] == data
+        assert client.put(state, json=payload, headers=owner).status_code == 409
+        assert client.put(state, json=payload | {"revision": 1}, headers=owner).status_code == 403
+        assert client.put(state, json=payload | {"revision": 1}, headers=resident).json() == {"revision": 2}
+        assert client.put(state, json=payload | {"revision": 1}, headers=resident).status_code == 409
+        assert client.put(delegation, json={"owner_can_read": False, "owner_can_mark": False},
+                          headers=resident).status_code == 200
+        assert client.get(state, headers=owner).status_code == 403
+
+
+def test_shared_dose_updates_history_and_stock_once(postgresql):
+    url, engine = postgresql
+    owner, resident = [headers(account(engine)[1]) for _ in range(2)]
+    with TestClient(create_app(url)) as client:
+        home = client.post("/v1/households", json={"name": "Home", "owner_name": "Owner"}, headers=owner).json()
+        root = f"/v1/households/{home['id']}"
+        person = client.post(f"{root}/people", json={"name": "Resident"}, headers=owner).json()
+        card = f"{root}/people/{person['id']}"
+        state = f"{card}/state"
+        schedule = {"id": "course", "medicationId": "test", "dosage": "Test", "startDate": "2026-12-10",
+                    "times": [{"id": "morning", "time": "09:00"}], "active": True, "days": [4],
+                    "quantityPerIntake": "0.2"}
+        data = {"schedules": [schedule], "history": []}
+        assert client.put(state, json={"revision": 0, "data": data}, headers=owner).status_code == 200
+        med = sha256(b"test").hexdigest()
+        assert client.put(f"{root}/stock/{med}", json={
+            "name": "Test", "unit": "ml", "tracking_mode": "precise", "quantity": "0.3"
+        }, headers=owner).status_code == 200
+        code = client.post(f"{card}/invite", headers=owner).json()["code"]
+        assert client.post("/v1/household-invitations/claim", json={"code": code}, headers=resident).status_code == 200
+        dose = {"schedule_id": "course", "time_id": "morning", "day": "2026-12-10"}
+        endpoint = f"{state}/intakes"
+        assert client.post(endpoint, json=dose, headers=owner).status_code == 403
+        assert client.post(endpoint, json=dose | {"day": "2026-12-11"}, headers=resident).status_code == 409
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(lambda _: client.post(endpoint, json=dose, headers=resident), range(2)))
+        assert [response.json() for response in responses] == [{"revision": 2}, {"revision": 2}]
+        assert Decimal(client.get(f"{root}/stock", headers=resident).json()[0]["quantity"]) == Decimal("0.1")
+        assert client.post(endpoint, json=dose | {"day": "2026-12-17"}, headers=resident).status_code == 409
+        history = client.get(state, headers=resident).json()["data"]["history"]
+        assert len(history) == 1
+        assert history[0]["eventId"] == "course:morning:2026-12-10"
 
 
 def test_sessions_expire_and_can_be_revoked(postgresql):

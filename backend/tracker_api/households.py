@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .household_person_state import add_person_state_routes
 from .household_stock import add_stock_routes
 from .models import AccessSession, Household, HouseholdInvite, HouseholdPerson, User
 from .sessions import token_digest
@@ -187,3 +188,4 @@ def add_household_routes(app: FastAPI, database: Callable, authenticated: Callab
         return person_view(person)
 
     add_stock_routes(app, database, authenticated, member, home_for_owner)
+    add_person_state_routes(app, database, authenticated)

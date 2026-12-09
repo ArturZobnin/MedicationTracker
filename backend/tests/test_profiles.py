@@ -15,7 +15,7 @@ from sqlalchemy import create_engine, func, make_url, update
 from sqlalchemy.orm import Session
 
 from tracker_api.main import create_app
-from tracker_api.models import AccessSession, Base, LoginChallenge, User
+from tracker_api.models import AccessSession, Base, HouseholdInvite, LoginChallenge, User
 from tracker_api.sessions import issue_session, token_digest
 from tracker_api import federated
 
@@ -114,6 +114,73 @@ def test_snapshot_sync_preserves_data_and_serializes_writers(postgresql):
         assert sorted(response.status_code for response in results) == [200, 409]
         assert api.get(path, headers=device).json() == next(result.json() for result in results if result.is_success)
         assert api.get(path, headers=device).json()["revision"] == 2
+
+
+def test_household_provisioning_reuses_local_identifiers(postgresql):
+    url, engine = postgresql
+    owner = headers(account(engine)[1])
+    with TestClient(create_app(url)) as api:
+        details = {"name": "Дом", "owner_name": "Я", "source_id": str(uuid4())}
+        home = api.post("/v1/households", headers=owner, json=details).json()
+        assert api.post("/v1/households", headers=owner, json=details).json() == home
+        assert api.get("/v1/households", headers=owner).json() == [home]
+        path = f"/v1/households/{home['id']}/people"
+        person = {"name": "Анна", "source_id": "person-existing"}
+        created = api.post(path, headers=owner, json=person).json()
+        assert api.post(path, headers=owner, json=person).json() == created
+        assert len(api.get(path, headers=owner).json()) == 2
+
+
+def test_household_invitation_links_existing_person_once(postgresql):
+    url, engine = postgresql
+    owner, guest, outsider = (headers(account(engine)[1]) for _ in range(3))
+    invite_path = "/v1/household-invitations"
+    with TestClient(create_app(url)) as api:
+        home = api.post("/v1/households", headers=owner, json={"name": "Дом", "owner_name": "Артур"})
+        assert home.status_code == 201
+        path = f"/v1/households/{home.json()['id']}"
+        person = api.post(path + "/people", headers=owner, json={"name": "Анна"}).json()
+        generate = path + f"/people/{person['id']}/invite"
+        assert api.get(path + "/people", headers=outsider).status_code == 404
+        assert api.post(generate, headers=guest).status_code == 404
+
+        def new_invite():
+            response = api.post(generate, headers=owner)
+            assert response.status_code == 201
+            assert response.headers["Cache-Control"] == "no-store"
+            return response.json()["code"]
+
+        expired = new_invite()
+        with engine.begin() as db:
+            db.execute(update(HouseholdInvite).values(expires_at=func.now()))
+        assert api.post(invite_path + "/claim", headers=guest, json={"code": expired}).status_code == 404
+        superseded = new_invite()
+        code = new_invite()
+        preview = api.post(invite_path + "/preview", headers=guest, json={"code": code})
+        assert preview.json()["person_name"] == "Анна"
+        assert api.post(invite_path + "/claim", headers=guest, json={"code": superseded}).status_code == 404
+        assert api.post(invite_path + "/claim", headers=owner, json={"code": code}).status_code == 409
+
+        def claim(auth):
+            return api.post(invite_path + "/claim", headers=auth, json={"code": code})
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(claim, guest)
+            second = pool.submit(claim, outsider)
+            first_result, second_result = first.result(), second.result()
+        assert sorted([first_result.status_code, second_result.status_code]) == [200, 404]
+        winner, loser = (guest, outsider) if first_result.is_success else (outsider, guest)
+        assert (first_result if first_result.is_success else second_result).json()["person_id"] == person["id"]
+        assert claim(loser).status_code == 404
+        assert api.get(path + "/people", headers=loser).status_code == 404
+        assert api.get(path + "/people", headers=winner).json() == [
+            {**person, "claimed": True, "owner_can_mark": False, "owner_can_read": False}
+        ]
+        changed = api.put(path + "/delegation", headers=winner,
+                          json={"owner_can_read": True, "owner_can_mark": False})
+        assert changed.status_code == 200
+        assert changed.json()["owner_can_read"] is True
+        assert api.get("/v1/households", headers=winner).json()[0]["is_owner"] is False
 
 
 def test_sessions_expire_and_can_be_revoked(postgresql):

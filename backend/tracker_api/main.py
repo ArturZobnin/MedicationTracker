@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .database import database_engine
 from .federated import add_login_routes
+from .households import add_household_routes
 from .models import AccessSession, Profile, ProfileSnapshot
 from .sessions import find_session
 
@@ -85,6 +86,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     async def invalid_request(request: Request, error: RequestValidationError):
         if request.url.path.startswith("/v1/auth/"):
             return JSONResponse({"detail": "Invalid login request"}, status_code=422)
+        if request.url.path.startswith("/v1/household-invitations/"):
+            return JSONResponse({"detail": "Invalid invitation request"}, status_code=422,
+                                headers={"Cache-Control": "no-store"})
         if request.url.path.endswith("/snapshot"):
             return JSONResponse({"detail": "Invalid snapshot request"}, status_code=422,
                                 headers={"Cache-Control": "no-store"})
@@ -185,4 +189,5 @@ def create_app(database_url: str | None = None) -> FastAPI:
         response.headers["Cache-Control"] = "no-store"
         return SnapshotView(revision=revision + 1, snapshot=payload.snapshot)
 
+    add_household_routes(app, database, authenticated)
     return app

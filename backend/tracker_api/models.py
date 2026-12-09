@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text, UniqueConstraint, false, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -57,3 +57,37 @@ class LoginChallenge(Base):
     provider: Mapped[str] = mapped_column(String(16))
     proof_digest: Mapped[str] = mapped_column(String(64))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class Household(Base):
+    __tablename__ = "households"
+    __table_args__ = (UniqueConstraint("owner_id", "source_id", name="uq_household_owner_source"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(60))
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source_id: Mapped[UUID | None]
+
+
+class HouseholdPerson(Base):
+    __tablename__ = "household_people"
+    __table_args__ = (
+        UniqueConstraint("household_id", "user_id", name="uq_household_person_account"),
+        UniqueConstraint("household_id", "source_id", name="uq_household_person_source"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    source_id: Mapped[str | None] = mapped_column(String(100))
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    owner_can_mark: Mapped[bool] = mapped_column(server_default=false())
+    owner_can_read: Mapped[bool] = mapped_column(server_default=false())
+
+
+class HouseholdInvite(Base):
+    __tablename__ = "household_invites"
+
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("household_people.id", ondelete="CASCADE"), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
